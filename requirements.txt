@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+groq
+pdfplumber
+networkx
+python-multipart
+python-dotenv
+requests
+motor
+python-jose
+bcrypt

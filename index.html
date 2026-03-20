@@ -1,0 +1,2963 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Adaptive Learning Engine</title>
+    <style>
+      :root {
+        --primary: #534ab7;
+        --primary-2: #6a63d8;
+        --bg: #0b0f19;
+        --muted: rgba(255, 255, 255, 0.72);
+        --text: rgba(255, 255, 255, 0.92);
+        --border: rgba(255, 255, 255, 0.12);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji",
+          "Segoe UI Emoji";
+        background: radial-gradient(900px 600px at 20% 10%, rgba(83, 74, 183, 0.25), transparent),
+          radial-gradient(700px 500px at 80% 30%, rgba(106, 99, 216, 0.18), transparent), var(--bg);
+        color: var(--text);
+      }
+
+      .container {
+        width: 100%;
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 28px 16px 60px;
+      }
+
+      header {
+        margin-bottom: 22px;
+      }
+
+      .title {
+        font-size: 28px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        margin: 0;
+        line-height: 1.1;
+      }
+
+      .subtitle {
+        margin: 10px 0 0;
+        color: var(--muted);
+      }
+
+      .card {
+        background: linear-gradient(180deg, rgba(18, 26, 43, 0.98), rgba(18, 26, 43, 0.9));
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        box-shadow: 0 14px 40px rgba(0, 0, 0, 0.25);
+      }
+
+      /* Simple view router with smooth transitions */
+      .views-wrap {
+        position: relative;
+        min-height: 520px;
+      }
+
+      .view {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        transform: translateY(10px);
+        pointer-events: none;
+        transition: opacity 250ms ease, transform 250ms ease;
+      }
+
+      .view.active {
+        opacity: 1;
+        transform: translateY(0);
+        pointer-events: auto;
+      }
+
+      .auth-center {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 520px;
+      }
+
+      .auth-form {
+        width: 100%;
+        max-width: 520px;
+        padding: 18px;
+      }
+
+      .auth-form h2 {
+        margin: 0 0 8px;
+        font-size: 20px;
+      }
+
+      .auth-form p {
+        margin: 0 0 14px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .input {
+        width: 100%;
+        padding: 11px 12px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: rgba(0, 0, 0, 0.18);
+        color: #fff;
+      }
+
+      .btn-small {
+        border: none;
+        border-radius: 10px;
+        padding: 11px 14px;
+        font-weight: 900;
+        cursor: pointer;
+        color: #fff;
+        background: linear-gradient(135deg, var(--primary), var(--primary-2));
+        transition: filter 0.12s ease;
+      }
+
+      .btn-small:hover {
+        filter: brightness(1.05);
+      }
+
+      .btn-logout {
+        background: rgba(231, 76, 60, 0.9);
+      }
+
+      .auth-actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 12px;
+      }
+
+      .auth-link {
+        margin-top: 12px;
+        color: rgba(255, 255, 255, 0.88);
+        font-size: 13px;
+      }
+
+      .auth-error {
+        margin-top: 10px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid rgba(231, 76, 60, 0.35);
+        background: rgba(231, 76, 60, 0.12);
+        color: rgba(255, 255, 255, 0.92);
+        font-size: 13px;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      .upload-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        margin-bottom: 18px;
+      }
+
+      @media (max-width: 760px) {
+        .upload-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .upload-box {
+        padding: 18px;
+        cursor: pointer;
+        user-select: none;
+        position: relative;
+        min-height: 156px;
+      }
+
+      .upload-box.dragover {
+        border-color: rgba(83, 74, 183, 0.7);
+        box-shadow: 0 0 0 4px rgba(83, 74, 183, 0.18);
+      }
+
+      .upload-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 8px;
+      }
+
+      .upload-title h3 {
+        margin: 0;
+        font-size: 16px;
+      }
+
+      .upload-hint {
+        margin: 0;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.4;
+      }
+
+      .file-name {
+        margin-top: 14px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px dashed rgba(255, 255, 255, 0.2);
+        background: rgba(0, 0, 0, 0.15);
+        font-size: 13px;
+        color: rgba(255, 255, 255, 0.86);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      input[type="file"] {
+        display: none;
+      }
+
+      .primary-btn {
+        width: 100%;
+        border: none;
+        border-radius: 12px;
+        padding: 14px 18px;
+        font-weight: 950;
+        font-size: 16px;
+        background: linear-gradient(135deg, var(--primary), var(--primary-2));
+        color: white;
+        cursor: pointer;
+        transition: transform 0.08s ease, filter 0.12s ease, opacity 0.12s ease;
+      }
+
+      .primary-btn:hover {
+        filter: brightness(1.04);
+      }
+
+      .primary-btn:active {
+        transform: translateY(1px);
+      }
+
+      .primary-btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+
+      .btn-row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 12px;
+      }
+
+      .secondary-btn {
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 12px;
+        padding: 14px 18px;
+        font-weight: 950;
+        font-size: 16px;
+        background: rgba(255, 255, 255, 0.06);
+        color: white;
+        cursor: pointer;
+        transition: filter 0.12s ease, transform 0.08s ease;
+      }
+
+      .secondary-btn:hover {
+        filter: brightness(1.06);
+      }
+
+      .secondary-btn:active {
+        transform: translateY(1px);
+      }
+
+      .history-panel {
+        margin-top: 12px;
+        padding: 14px;
+      }
+
+      .history-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        padding: 12px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(0, 0, 0, 0.12);
+      }
+
+      .history-list {
+        display: grid;
+        gap: 10px;
+        margin-top: 10px;
+      }
+
+      .assessments-columns {
+        display: flex;
+        gap: 14px;
+        align-items: flex-start;
+      }
+
+      .assessments-col {
+        flex: 1;
+        min-width: 0;
+      }
+
+      @media (max-width: 860px) {
+        .assessments-columns {
+          flex-direction: column;
+        }
+      }
+
+      /* MCQ Overlay */
+      .mcq-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.68);
+        z-index: 1000;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+      }
+
+      .mcq-overlay.open {
+        display: flex;
+      }
+
+      .mcq-modal {
+        width: 100%;
+        max-width: 920px;
+        max-height: 86vh;
+        overflow: auto;
+        padding: 16px;
+      }
+
+      .mcq-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+        margin-bottom: 10px;
+      }
+
+      .mcq-timer {
+        font-weight: 950;
+        padding: 8px 12px;
+        border-radius: 12px;
+        background: rgba(83, 74, 183, 0.22);
+        border: 1px solid rgba(83, 74, 183, 0.35);
+        color: rgba(255, 255, 255, 0.95);
+        white-space: nowrap;
+      }
+
+      .mcq-q {
+        padding: 12px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(0, 0, 0, 0.12);
+        margin-bottom: 12px;
+      }
+
+      .mcq-q-title {
+        font-weight: 950;
+        margin-bottom: 6px;
+      }
+
+      .mcq-options {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      @media (min-width: 760px) {
+        .mcq-options {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+
+      .mcq-opt {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.04);
+      }
+
+      .mcq-actions {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+        margin-top: 12px;
+      }
+
+      .result-badge {
+        font-weight: 950;
+        padding: 8px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(46, 204, 113, 0.35);
+        background: rgba(46, 204, 113, 0.12);
+        display: inline-block;
+      }
+
+      .loading {
+        margin-top: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        color: var(--muted);
+      }
+
+      .spinner {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.25);
+        border-top-color: rgba(255, 255, 255, 0.85);
+        animation: spin 0.8s linear infinite;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      .results-grid {
+        display: grid;
+        gap: 14px;
+        grid-template-columns: 1fr;
+      }
+
+      .summary-cards {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+
+      @media (max-width: 760px) {
+        .summary-cards {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .stat-card {
+        padding: 16px;
+      }
+
+      .stat-label {
+        color: var(--muted);
+        font-size: 13px;
+        margin-bottom: 8px;
+      }
+
+      .stat-value {
+        font-size: 22px;
+        font-weight: 950;
+        letter-spacing: -0.02em;
+      }
+
+      .chart-card {
+        padding: 16px;
+      }
+
+      canvas {
+        width: 100% !important;
+        height: 360px !important;
+      }
+
+      .roadmap-card {
+        padding: 16px;
+      }
+
+      .roadmap {
+        margin-top: 10px;
+        display: grid;
+        gap: 12px;
+      }
+
+      .week-group {
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        padding-top: 12px;
+      }
+
+      .week-title {
+        font-weight: 900;
+        margin-bottom: 10px;
+        color: rgba(255, 255, 255, 0.95);
+      }
+
+      .skill-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+      }
+
+      @media (max-width: 760px) {
+        .skill-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .skill-card {
+        padding: 14px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(0, 0, 0, 0.12);
+      }
+
+      .skill-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 8px;
+      }
+
+      .skill-name {
+        font-weight: 900;
+        letter-spacing: -0.01em;
+      }
+
+      .badge {
+        padding: 6px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 900;
+        color: white;
+        white-space: nowrap;
+      }
+
+      .badge.high {
+        background: rgba(231, 76, 60, 0.95);
+      }
+      .badge.medium {
+        background: rgba(243, 156, 18, 0.95);
+      }
+      .badge.low {
+        background: rgba(46, 204, 113, 0.95);
+      }
+
+      .chip-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+
+      .chip {
+        font-size: 12px;
+        color: rgba(255, 255, 255, 0.86);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.06);
+        padding: 6px 10px;
+        border-radius: 999px;
+      }
+
+      .gap-score {
+        font-size: 13px;
+        color: rgba(255, 255, 255, 0.86);
+        margin: 0 0 8px;
+      }
+
+      .reason {
+        margin: 0;
+        color: rgba(255, 255, 255, 0.78);
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1 class="title">Adaptive Learning Engine</h1>
+        <p class="subtitle">AI-powered personalised training roadmap</p>
+      </header>
+
+      <div class="views-wrap" id="views">
+        <!-- LOGIN VIEW -->
+        <section class="view" id="view-login" aria-label="Login view">
+          <div class="auth-center">
+            <div class="card auth-form">
+              <h2>Login</h2>
+              <p>Sign in to access your personalized roadmap.</p>
+
+              <div style="display: grid; gap: 10px;">
+                <input class="input" id="login-email" type="email" placeholder="Email" />
+                <input class="input" id="login-password" type="password" placeholder="Password" />
+                <div class="auth-actions">
+                  <button class="btn-small" id="login-submit" type="button" style="flex: 1;">Login</button>
+                </div>
+              </div>
+
+              <div class="auth-error hidden" id="login-error"></div>
+              <div class="auth-link">
+                Don&#39;t have an account?
+                <a href="#/signup" style="color: rgba(255,255,255,0.95); font-weight: 900;">Signup</a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SIGNUP VIEW -->
+        <section class="view" id="view-signup" aria-label="Signup view">
+          <div class="auth-center">
+            <div class="card auth-form">
+              <h2>Sign Up</h2>
+              <p>Create an account to start generating roadmaps.</p>
+
+              <div style="display: grid; gap: 10px;">
+                <input class="input" id="signup-name" type="text" placeholder="Name" />
+                <input class="input" id="signup-email" type="email" placeholder="Email" />
+                <input class="input" id="signup-password" type="password" placeholder="Password" />
+                <div class="auth-actions">
+                  <button class="btn-small" id="signup-submit" type="button" style="flex: 1;">Sign Up</button>
+                </div>
+              </div>
+
+              <div class="auth-error hidden" id="signup-error"></div>
+              <div class="auth-link">
+                Already have an account?
+                <a href="#/login" style="color: rgba(255,255,255,0.95); font-weight: 900;">Login</a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- DASHBOARD VIEW -->
+        <section class="view" id="view-dashboard" aria-label="Dashboard view">
+          <div class="upload-grid">
+            <div class="upload-box card" id="resume-box" role="button" tabindex="0" aria-label="Resume upload">
+              <div class="upload-title">
+                <h3>Resume</h3>
+                <span class="chip">PDF / TXT</span>
+              </div>
+              <input type="file" id="resume-file" accept=".pdf,.txt,application/pdf,text/plain" />
+              <p class="upload-hint">Drag & drop your resume here.</p>
+              <div class="file-name" id="resume-filename">No file selected</div>
+            </div>
+
+            <div class="upload-box card" id="jd-box" role="button" tabindex="0" aria-label="Job description upload">
+              <div class="upload-title">
+                <h3>Job Description</h3>
+                <span class="chip">PDF / TXT</span>
+              </div>
+              <input type="file" id="job-description-file" accept=".pdf,.txt,application/pdf,text/plain" />
+              <p class="upload-hint">Drag & drop the role description here.</p>
+              <div class="file-name" id="jd-filename">No file selected</div>
+            </div>
+          </div>
+
+          <div style="display:flex; gap: 10px; align-items:center; margin-bottom: 12px;">
+            <button class="btn-small btn-logout" id="logout-btn" type="button">Logout</button>
+            <div style="color: var(--muted); font-size: 13px;">Your analyses are saved to history.</div>
+          </div>
+
+          <div class="btn-row">
+            <button class="primary-btn" id="analyze-btn" style="flex: 1;">Analyze & Generate Roadmap</button>
+            <button class="secondary-btn" id="history-btn" type="button">View History</button>
+          </div>
+
+          <div class="btn-row" style="margin-top: 0;">
+            <button class="secondary-btn" id="assessments-btn" type="button" style="flex: 1;">Skill Assessments</button>
+          </div>
+
+          <section class="card history-panel hidden" id="history-panel">
+            <div style="display:flex; justify-content: space-between; align-items:center; gap: 10px;">
+              <div style="font-weight: 950;">Roadmap History</div>
+              <button class="btn-small" id="history-close" type="button">Close</button>
+            </div>
+            <div class="loading hidden" id="history-loading">
+              <div class="spinner"></div>
+              <div>Loading history...</div>
+            </div>
+            <div class="auth-error hidden" id="history-error"></div>
+            <div class="history-list" id="history-list"></div>
+          </section>
+
+          <div class="btn-row" style="margin-top: 10px;">
+            <button class="secondary-btn" id="full-roadmap-btn" type="button" style="flex: 1;">
+              View Learning Roadmap
+            </button>
+          </div>
+
+          <section class="card history-panel hidden" id="tests-panel">
+            <div style="display:flex; justify-content: space-between; align-items:center; gap: 10px;">
+              <div style="font-weight: 950;">Skill Assessments (MCQ)</div>
+              <div style="color: var(--muted); font-size: 13px;">Start a 20-question test per skill</div>
+            </div>
+            <div class="loading hidden" id="tests-loading" style="margin-top: 10px;">
+              <div class="spinner"></div>
+              <div>Loading skills...</div>
+            </div>
+            <div class="auth-error hidden" id="tests-error"></div>
+            <div class="history-list" id="tests-list"></div>
+          </section>
+
+          <div class="loading hidden" id="loading">
+            <div class="spinner"></div>
+            <div>AI is analyzing your documents...</div>
+          </div>
+
+          <section class="card hidden results-grid" id="results">
+            <div class="summary-cards" style="padding: 16px 16px 0">
+              <div class="stat-card">
+                <div class="stat-label">Weeks to Competency</div>
+                <div class="stat-value" id="weeks-to-competency">-</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Skills to Learn</div>
+                <div class="stat-value" id="skills-to-learn">-</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Skills Already Present</div>
+                <div class="stat-value" id="skills-already-present">-</div>
+              </div>
+            </div>
+
+            <div class="chart-card">
+              <h3 style="margin: 0 0 10px">Skill Gap Chart</h3>
+              <canvas id="gapChart"></canvas>
+            </div>
+
+            <div class="roadmap-card">
+              <h3 style="margin: 0 0 10px">Learning Roadmap</h3>
+              <div class="roadmap" id="roadmap"></div>
+            </div>
+          </section>
+        </section>
+
+        <!-- ASSESSMENTS VIEW -->
+        <section class="view" id="view-assessments" aria-label="Skill assessments view">
+          <div class="upload-grid">
+            <div class="card" style="margin-top: 0; grid-column: 1 / -1; max-width: 960px; width: 100%; padding: 22px 18px;">
+              <div style="display:flex; justify-content: space-between; align-items:center; gap: 10px; margin-bottom: 10px;">
+                <div>
+                  <h2 style="margin: 0;">Adaptive Skill Assessments</h2>
+                  <div style="color: var(--muted); font-size: 13px; margin-top: 4px;">
+                    MCQ on the left, Coding/Written on the right.
+                  </div>
+                </div>
+                <button class="btn-small" id="assessments-back-btn" type="button">Back</button>
+              </div>
+
+              <div class="assessments-columns">
+                <!-- LEFT: MCQ -->
+                <div class="assessments-col">
+                  <h3 style="margin: 0 0 6px;">Skill Assessments (MCQ)</h3>
+                  <div style="color: var(--muted); font-size: 13px; margin-bottom: 10px;">
+                    Pick a category (20 questions, 20 minutes).
+                  </div>
+
+                  <div class="btn-row" style="margin-bottom: 14px;">
+                    <button class="secondary-btn" id="known-skills-test-btn" type="button" style="flex: 1;">Take Test for Known Skills</button>
+                    <button class="secondary-btn" id="learned-skills-test-btn" type="button" style="flex: 1;">Learned Skills Test</button>
+                  </div>
+
+                  <div class="auth-error hidden" id="assessments-error"></div>
+
+                  <div class="loading hidden" id="assessments-loading">
+                    <div class="spinner"></div>
+                    <div>Loading latest roadmap...</div>
+                  </div>
+
+                  <section class="history-panel" style="padding: 14px; margin-top: 12px;">
+                    <div style="font-weight: 950;" id="assessments-title">Skills</div>
+                    <div class="history-list" id="assessments-skill-list"></div>
+                  </section>
+                </div>
+
+                <!-- RIGHT: WRITTEN/CODING -->
+                <div class="assessments-col">
+                  <h3 style="margin: 0 0 6px;">Coding/Written Tests</h3>
+                  <div style="color: var(--muted); font-size: 13px; margin-bottom: 10px;">
+                    Java coding / Excel table tasks (unlocked after MCQ pass).
+                  </div>
+
+                  <div class="btn-row" style="margin-bottom: 14px;">
+                    <button class="secondary-btn" id="written-known-skills-test-btn" type="button" style="flex: 1;">Known Skills Written Test</button>
+                    <button class="secondary-btn" id="written-learned-skills-test-btn" type="button" style="flex: 1;">Learned Skills Written Test</button>
+                  </div>
+
+                  <div class="auth-error hidden" id="written-assessments-error"></div>
+
+                  <div class="loading hidden" id="written-assessments-loading">
+                    <div class="spinner"></div>
+                    <div>Loading latest roadmap...</div>
+                  </div>
+
+                  <section class="history-panel" style="padding: 14px; margin-top: 12px;">
+                    <div style="font-weight: 950;" id="written-assessments-title">Skills</div>
+                    <div class="history-list" id="written-assessments-skill-list"></div>
+                  </section>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- FULL ROADMAP VIEW -->
+        <section class="view" id="view-full-roadmap" aria-label="Full learning roadmap view">
+          <div class="auth-center" style="min-height: 320px;">
+            <div class="card" style="width: 100%; padding: 18px 16px; max-width: 960px;">
+              <div style="display:flex; justify-content: space-between; align-items:center; gap: 12px; margin-bottom: 10px;">
+                <div>
+                  <div style="font-weight: 950; font-size: 20px;">Learning Roadmap</div>
+                  <div style="color: var(--muted); font-size: 13px; margin-top: 4px;">
+                    Full roadmap for your latest analysis
+                  </div>
+                </div>
+                <button class="btn-small" id="full-roadmap-back-btn" type="button">Back</button>
+              </div>
+
+              <div class="loading hidden" id="full-roadmap-loading">
+                <div class="spinner"></div>
+                <div>Loading roadmap...</div>
+              </div>
+
+              <section class="results-grid hidden" id="full-roadmap-results" style="grid-template-columns: 1fr;">
+                <div class="summary-cards" style="padding: 16px 16px 0">
+                  <div class="stat-card">
+                    <div class="stat-label">Weeks to Competency</div>
+                    <div class="stat-value" id="full-weeks-to-competency">-</div>
+                  </div>
+                  <div class="stat-card">
+                    <div class="stat-label">Skills to Learn</div>
+                    <div class="stat-value" id="full-skills-to-learn">-</div>
+                  </div>
+                  <div class="stat-card">
+                    <div class="stat-label">Skills Already Present</div>
+                    <div class="stat-value" id="full-skills-already-present">-</div>
+                  </div>
+                </div>
+
+                <div class="chart-card" style="padding: 16px 16px 0;">
+                  <h3 style="margin: 0 0 10px">Skill Gap Chart</h3>
+                  <canvas id="full-gapChart"></canvas>
+                </div>
+
+                <div class="roadmap-card" style="padding: 16px 16px 16px;">
+                  <h3 style="margin: 0 0 10px">Learning Roadmap</h3>
+                  <div class="roadmap" id="full-roadmap"></div>
+                </div>
+              </section>
+
+              <div class="auth-error hidden" id="full-roadmap-error" style="margin-top: 10px;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SCORE VIEW -->
+        <section class="view" id="view-score" aria-label="Assessment score view">
+          <div class="auth-center" style="min-height: 320px;">
+            <div class="card" style="width: 100%; padding: 18px 16px; max-width: 960px;">
+              <div style="display:flex; justify-content: space-between; align-items:center; gap: 12px; margin-bottom: 10px;">
+                <div>
+                  <div style="font-weight: 950; font-size: 20px;">Assessment Score</div>
+                  <div style="color: var(--muted); font-size: 13px; margin-top: 4px;">
+                    Instant evaluation after submission
+                  </div>
+                </div>
+                <button class="btn-small" id="score-back-btn" type="button">Back</button>
+              </div>
+
+              <div class="loading hidden" id="score-loading">
+                <div class="spinner"></div>
+                <div>Evaluating...</div>
+              </div>
+
+              <div class="auth-error hidden" id="score-error" style="margin-top: 10px;"></div>
+
+              <section class="results-grid hidden" id="score-results" style="grid-template-columns: 1fr;">
+                <div class="summary-cards" style="padding: 16px 0 0; display:grid; grid-template-columns: repeat(3, 1fr); gap: 14px;">
+                  <div class="stat-card">
+                    <div class="stat-label">MCQ Score</div>
+                    <div class="stat-value" id="score-mcq">-</div>
+                  </div>
+                  <div class="stat-card">
+                    <div class="stat-label">Written/Code Score</div>
+                    <div class="stat-value" id="score-written">-</div>
+                  </div>
+                  <div class="stat-card">
+                    <div class="stat-label">Final Score</div>
+                    <div class="stat-value" id="score-final">-</div>
+                  </div>
+                </div>
+
+                <div class="chart-card" style="padding: 16px 0 0;">
+                  <h3 style="margin: 0 0 10px;">Approval Chance</h3>
+                  <div style="font-weight: 950; font-size: 16px; color: rgba(255,255,255,0.95);" id="score-approval">-</div>
+                </div>
+
+                <div class="roadmap-card" style="padding: 16px 0 0;">
+                  <h3 style="margin: 0 0 10px;">Feedback</h3>
+                  <div id="score-reasoning" style="color: rgba(255,255,255,0.85); font-size: 13px; white-space: pre-wrap;"></div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- MCQ Overlay -->
+      <section class="mcq-overlay" id="mcq-overlay" aria-label="MCQ test overlay">
+        <div class="mcq-modal card">
+          <div class="mcq-header">
+            <div>
+              <div style="font-weight: 950; font-size: 18px;" id="mcq-skill-title">Skill Test</div>
+              <div style="color: var(--muted); font-size: 13px; margin-top: 4px;">
+                20 Questions • Timer enforced
+              </div>
+            </div>
+            <div class="mcq-timer" id="mcq-timer">20:00</div>
+          </div>
+
+          <div class="loading hidden" id="mcq-loading" style="margin-top: 12px;">
+            <div class="spinner"></div>
+            <div>Generating MCQ...</div>
+          </div>
+
+          <div id="mcq-questions"></div>
+
+          <div class="mcq-actions">
+            <button class="btn-small btn-logout hidden" id="mcq-close-btn" type="button">Close</button>
+            <button class="btn-small" id="mcq-submit-btn" type="button">Submit</button>
+            <button class="btn-small hidden" id="mcq-view-result-btn" type="button">View Result</button>
+          </div>
+
+          <section class="card hidden" id="mcq-result-panel" style="margin-top: 14px; padding: 14px;">
+            <div style="display:flex; justify-content: space-between; align-items:center; gap: 10px;">
+              <div style="font-weight: 950;">Result</div>
+              <div id="mcq-status-badge" class="result-badge">-</div>
+            </div>
+            <div id="mcq-score-text" style="margin-top: 10px; color: rgba(255,255,255,0.92); font-weight: 950;">
+              -
+            </div>
+            <div id="mcq-badge-text" style="margin-top: 10px; color: rgba(255,255,255,0.86);"></div>
+            <div id="mcq-coding-actions" style="margin-top: 12px; display:flex; justify-content:flex-end; gap: 10px;">
+              <button class="btn-small hidden" id="mcq-start-coding-btn" type="button">Start Coding Test</button>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- CODING OVERLAY -->
+      <section class="mcq-overlay" id="coding-overlay" aria-label="Coding test overlay">
+        <div class="mcq-modal card">
+          <div class="mcq-header">
+            <div>
+              <div style="font-weight: 950; font-size: 18px;" id="coding-skill-title">Coding Test</div>
+              <div style="color: var(--muted); font-size: 13px; margin-top: 4px;">3 Questions • 60 minutes timer</div>
+            </div>
+            <div class="mcq-timer" id="coding-timer">60:00</div>
+          </div>
+
+          <div class="loading hidden" id="coding-loading" style="margin-top: 12px;">
+            <div class="spinner"></div>
+            <div>Generating coding test...</div>
+          </div>
+
+          <div id="coding-status-message" class="hidden" style="margin-top: 12px; color: rgba(255,255,255,0.9); font-weight: 950;"></div>
+
+          <div id="coding-question-panel" style="margin-top: 10px;">
+            <div style="font-weight: 950; margin-bottom: 8px;" id="coding-question-title">Q1</div>
+            <div id="coding-question-prompt" style="color: rgba(255,255,255,0.92); white-space: pre-wrap;"></div>
+
+            <div style="margin-top: 14px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap: 10px; margin-bottom: 6px;">
+                <div style="font-weight: 950;">Code Editor</div>
+                <div style="color: var(--muted); font-size: 13px;" id="coding-lines-count">0 lines</div>
+              </div>
+              <textarea id="coding-code-editor" rows="18" style="width:100%; resize: vertical; border-radius: 12px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.12); padding: 12px; color: rgba(255,255,255,0.95); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;"></textarea>
+              <div style="color: rgba(255,255,255,0.75); font-size: 12px; margin-top: 6px;">
+                Max 500 lines allowed.
+              </div>
+              <div class="auth-error hidden" id="coding-editor-error" style="margin-top: 10px;"></div>
+            </div>
+          </div>
+
+          <div class="mcq-actions">
+            <button class="btn-small btn-logout hidden" id="coding-close-btn" type="button">Close</button>
+            <button class="btn-small" id="coding-submit-answer-btn" type="button">Submit Answer</button>
+            <button class="btn-small hidden" id="coding-final-submit-btn" type="button">Final Submit</button>
+          </div>
+
+          <section class="card hidden" id="coding-wait-panel" style="margin-top: 14px; padding: 14px;">
+            <div style="font-weight: 950;">Waiting for manager approval</div>
+            <div style="color: rgba(255,255,255,0.75); font-size: 13px; margin-top: 8px;">
+              Your answers have been emailed for review. You can stay on this page.
+            </div>
+            <div style="margin-top: 12px; display:flex; justify-content:flex-end;">
+              <button class="btn-small btn-logout" id="coding-check-status-btn" type="button">Check Status</button>
+              <button class="btn-small" id="coding-check-score-btn" type="button" style="margin-left: 10px;">Check Score</button>
+            </div>
+          </section>
+        </div>
+      </section>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+      const API_BASE_URL = "http://127.0.0.1:8004";
+      const TOKEN_KEY = "token";
+
+      function getToken() {
+        return localStorage.getItem(TOKEN_KEY) || "";
+      }
+
+      function setToken(token) {
+        if (token) localStorage.setItem(TOKEN_KEY, token);
+        else localStorage.removeItem(TOKEN_KEY);
+      }
+
+      function getRoute() {
+        const h = (window.location.hash || "").replace("#/", "");
+        return h || "";
+      }
+
+      function showView(viewId) {
+        const views = ["view-login", "view-signup", "view-dashboard", "view-assessments", "view-full-roadmap", "view-score"];
+        for (const id of views) {
+          const el = document.getElementById(id);
+          if (!el) continue;
+          el.classList.toggle("active", id === viewId);
+        }
+      }
+
+      function renderRoute() {
+        const token = getToken();
+        const route = getRoute() || (token ? "dashboard" : "login");
+
+        if (route === "login") {
+          showView("view-login");
+          return;
+        }
+
+        if (route === "signup") {
+          showView("view-signup");
+          return;
+        }
+
+        if (route === "assessments") {
+          // dashboard + auth page
+          if (!token) {
+            window.location.hash = "#/login";
+            return;
+          }
+          showView("view-assessments");
+          return;
+        }
+
+        if (route === "roadmap") {
+          if (!token) {
+            window.location.hash = "#/login";
+            return;
+          }
+          showView("view-full-roadmap");
+          loadFullRoadmapPage().catch(() => {});
+          return;
+        }
+
+        if (route === "score") {
+          if (!token) {
+            window.location.hash = "#/login";
+            return;
+          }
+          showView("view-score");
+          loadScorePage().catch(() => {});
+          return;
+        }
+
+        // dashboard
+        if (!token) {
+          window.location.hash = "#/login";
+          return;
+        }
+        showView("view-dashboard");
+        refreshDashboardRoadmapFromLatestIfAny().catch(() => {});
+      }
+
+      window.addEventListener("hashchange", renderRoute);
+
+      async function refreshDashboardRoadmapFromLatestIfAny() {
+        const token = getToken();
+        if (!token) return;
+        try {
+          const metaRes = await fetch(`${API_BASE_URL}/my-roadmaps`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (metaRes.status === 401) {
+            setToken("");
+            window.location.hash = "#/login";
+            return;
+          }
+          const meta = await metaRes.json().catch(() => ({}));
+          if (!metaRes.ok) return;
+          const roadmaps = meta.roadmaps || [];
+          if (!roadmaps.length) return;
+
+          const roadmapId = roadmaps[0].roadmap_id;
+          const res = await fetch(`${API_BASE_URL}/roadmap/${encodeURIComponent(roadmapId)}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (res.status === 401) {
+            setToken("");
+            window.location.hash = "#/login";
+            return;
+          }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) return;
+
+          const roadmap = data.roadmap || {};
+          currentRoadmap = roadmap;
+          renderRoadmapFromPayload(roadmap);
+        } catch (_) {}
+      }
+
+      // Auth handlers
+      const loginEmail = document.getElementById("login-email");
+      const loginPassword = document.getElementById("login-password");
+      const loginError = document.getElementById("login-error");
+      const loginSubmit = document.getElementById("login-submit");
+
+      const signupName = document.getElementById("signup-name");
+      const signupEmail = document.getElementById("signup-email");
+      const signupPassword = document.getElementById("signup-password");
+      const signupError = document.getElementById("signup-error");
+      const signupSubmit = document.getElementById("signup-submit");
+
+      function showError(el, msg) {
+        el.textContent = msg;
+        el.classList.remove("hidden");
+      }
+
+      function clearError(el) {
+        el.textContent = "";
+        el.classList.add("hidden");
+      }
+
+      async function login() {
+        clearError(loginError);
+        const email = (loginEmail.value || "").trim();
+        const password = loginPassword.value || "";
+        if (!email || !password) {
+          showError(loginError, "Please enter email and password.");
+          return;
+        }
+
+        try {
+          const res = await fetch(`${API_BASE_URL}/login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || "Login failed.");
+          setToken(data.access_token || "");
+          window.location.hash = "#/dashboard";
+        } catch (err) {
+          showError(loginError, err && err.message ? err.message : "Login failed. Please try again.");
+        }
+      }
+
+      async function signup() {
+        clearError(signupError);
+        const name = (signupName.value || "").trim() || "Anonymous User";
+        const email = (signupEmail.value || "").trim();
+        const password = signupPassword.value || "";
+        if (!email || !password) {
+          showError(signupError, "Please enter name, email, and password.");
+          return;
+        }
+
+        try {
+          const res = await fetch(`${API_BASE_URL}/signup`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name, email, password }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || "Signup failed.");
+          setToken(data.access_token || "");
+          window.location.hash = "#/dashboard";
+        } catch (err) {
+          showError(signupError, err && err.message ? err.message : "Signup failed. Please try again.");
+        }
+      }
+
+      loginSubmit.addEventListener("click", login);
+      signupSubmit.addEventListener("click", signup);
+
+      // Dashboard handlers
+      const logoutBtn = document.getElementById("logout-btn");
+      logoutBtn.addEventListener("click", () => {
+        setToken("");
+        window.location.hash = "#/login";
+      });
+
+      const resumeBox = document.getElementById("resume-box");
+      const jdBox = document.getElementById("jd-box");
+      const resumeInput = document.getElementById("resume-file");
+      const jdInput = document.getElementById("job-description-file");
+      const resumeFilename = document.getElementById("resume-filename");
+      const jdFilename = document.getElementById("jd-filename");
+
+      const analyzeBtn = document.getElementById("analyze-btn");
+      const historyBtn = document.getElementById("history-btn");
+      const assessmentsBtn = document.getElementById("assessments-btn");
+      const fullRoadmapBtn = document.getElementById("full-roadmap-btn");
+      const historyPanel = document.getElementById("history-panel");
+      const historyClose = document.getElementById("history-close");
+      const historyLoading = document.getElementById("history-loading");
+      const historyList = document.getElementById("history-list");
+      const historyError = document.getElementById("history-error");
+      const loadingEl = document.getElementById("loading");
+      const resultsEl = document.getElementById("results");
+      const weeksEl = document.getElementById("weeks-to-competency");
+      const learnEl = document.getElementById("skills-to-learn");
+      const presentEl = document.getElementById("skills-already-present");
+      const roadmapEl = document.getElementById("roadmap");
+
+      // Full roadmap view refs
+      const fullRoadmapBackBtn = document.getElementById("full-roadmap-back-btn");
+      const fullRoadmapLoading = document.getElementById("full-roadmap-loading");
+      const fullRoadmapResults = document.getElementById("full-roadmap-results");
+      const fullRoadmapError = document.getElementById("full-roadmap-error");
+      const fullWeeksEl = document.getElementById("full-weeks-to-competency");
+      const fullLearnEl = document.getElementById("full-skills-to-learn");
+      const fullPresentEl = document.getElementById("full-skills-already-present");
+      const fullRoadmapEl = document.getElementById("full-roadmap");
+      const fullGapChartCanvas = document.getElementById("full-gapChart");
+
+      let resumeFile = null;
+      let jdFile = null;
+      let gapChart = null;
+
+      let fullRoadmapChart = null;
+      let fullRoadmapIdToLoad = null;
+
+      // Score view refs
+      const scoreBackBtn = document.getElementById("score-back-btn");
+      const scoreLoading = document.getElementById("score-loading");
+      const scoreError = document.getElementById("score-error");
+      const scoreResults = document.getElementById("score-results");
+      const scoreMcqEl = document.getElementById("score-mcq");
+      const scoreWrittenEl = document.getElementById("score-written");
+      const scoreFinalEl = document.getElementById("score-final");
+      const scoreApprovalEl = document.getElementById("score-approval");
+      const scoreReasoningEl = document.getElementById("score-reasoning");
+
+      const testsPanel = document.getElementById("tests-panel");
+      const testsList = document.getElementById("tests-list");
+      const testsLoading = document.getElementById("tests-loading");
+      const testsError = document.getElementById("tests-error");
+
+      // Assessments view elements
+      const assessmentsError = document.getElementById("assessments-error");
+      const assessmentsLoading = document.getElementById("assessments-loading");
+      const assessmentsTitle = document.getElementById("assessments-title");
+      const assessmentsBackBtn = document.getElementById("assessments-back-btn");
+      const knownSkillsTestBtn = document.getElementById("known-skills-test-btn");
+      const learnedSkillsTestBtn = document.getElementById("learned-skills-test-btn");
+      const assessmentsSkillList = document.getElementById("assessments-skill-list");
+
+      // Written/coding view elements (right column)
+      const writtenAssessmentsError = document.getElementById("written-assessments-error");
+      const writtenAssessmentsLoading = document.getElementById("written-assessments-loading");
+      const writtenAssessmentsTitle = document.getElementById("written-assessments-title");
+      const writtenAssessmentsSkillList = document.getElementById("written-assessments-skill-list");
+      const writtenKnownSkillsTestBtn = document.getElementById("written-known-skills-test-btn");
+      const writtenLearnedSkillsTestBtn = document.getElementById("written-learned-skills-test-btn");
+
+      const mcqOverlay = document.getElementById("mcq-overlay");
+      const mcqCloseBtn = document.getElementById("mcq-close-btn");
+      const mcqLoading = document.getElementById("mcq-loading");
+      const mcqSkillTitle = document.getElementById("mcq-skill-title");
+      const mcqTimerEl = document.getElementById("mcq-timer");
+      const mcqQuestionsEl = document.getElementById("mcq-questions");
+      const mcqSubmitBtn = document.getElementById("mcq-submit-btn");
+      const mcqViewResultBtn = document.getElementById("mcq-view-result-btn");
+      const mcqResultPanel = document.getElementById("mcq-result-panel");
+      const mcqStatusBadge = document.getElementById("mcq-status-badge");
+      const mcqScoreText = document.getElementById("mcq-score-text");
+      const mcqBadgeText = document.getElementById("mcq-badge-text");
+
+      let currentRoadmap = null;
+      let mcqAssessmentId = null;
+      let mcqQuestions = [];
+      let mcqAnswers = [];
+      let mcqExpiresAtMs = 0;
+      let mcqTimerInterval = null;
+      let mcqResult = null;
+      let mcqSubmitting = false;
+
+      const mcqStartCodingBtn = document.getElementById("mcq-start-coding-btn");
+
+      const codingOverlay = document.getElementById("coding-overlay");
+      const codingCloseBtn = document.getElementById("coding-close-btn");
+      const codingLoading = document.getElementById("coding-loading");
+      const codingSkillTitle = document.getElementById("coding-skill-title");
+      const codingTimerEl = document.getElementById("coding-timer");
+      const codingQuestionTitle = document.getElementById("coding-question-title");
+      const codingQuestionPrompt = document.getElementById("coding-question-prompt");
+      const codingQuestionPanel = document.getElementById("coding-question-panel");
+      const codingCodeEditor = document.getElementById("coding-code-editor");
+      const codingLinesCount = document.getElementById("coding-lines-count");
+      const codingEditorError = document.getElementById("coding-editor-error");
+      const codingSubmitAnswerBtn = document.getElementById("coding-submit-answer-btn");
+      const codingFinalSubmitBtn = document.getElementById("coding-final-submit-btn");
+      const codingWaitPanel = document.getElementById("coding-wait-panel");
+      const codingCheckStatusBtn = document.getElementById("coding-check-status-btn");
+      const codingCheckScoreBtn = document.getElementById("coding-check-score-btn");
+      const codingStatusMessage = document.getElementById("coding-status-message");
+
+      const CODING_LS_KEY = "coding_session";
+      const SCORE_ASSESSMENT_LS_KEY = "score_assessment_id";
+
+      let codingAssessmentId = null;
+      let codingSkill = null;
+      let codingQuestions = [];
+      let codingCurrentQuestionIndex = 0;
+      let codingAnswers = {}; // question_id -> code
+      let codingExpiresAtMs = 0;
+      let codingTimerInterval = null;
+      let codingFinalSubmitted = false;
+
+      const BADGES_LS_KEY = "earned_badges";
+
+      function loadBadgesMap() {
+        try {
+          const raw = localStorage.getItem(BADGES_LS_KEY) || "{}";
+          const obj = JSON.parse(raw);
+          return obj && typeof obj === "object" ? obj : {};
+        } catch (_) {
+          return {};
+        }
+      }
+
+      function saveBadgesMap(map) {
+        try {
+          localStorage.setItem(BADGES_LS_KEY, JSON.stringify(map || {}));
+        } catch (_) {}
+      }
+
+      function getEarnedBadgeForSkill(skill) {
+        const map = loadBadgesMap();
+        const key = String(skill || "").trim().toLowerCase();
+        return map[key] || null;
+      }
+
+      function setEarnedBadgeForSkill(skill, badge) {
+        const map = loadBadgesMap();
+        const key = String(skill || "").trim().toLowerCase();
+        if (!key || !badge) return;
+        map[key] = badge;
+        saveBadgesMap(map);
+      }
+
+      function setHistoryError(msg) {
+        historyError.textContent = msg;
+        historyError.classList.remove("hidden");
+      }
+
+      function clearHistoryError() {
+        historyError.textContent = "";
+        historyError.classList.add("hidden");
+      }
+
+      function formatDate(isoOrDate) {
+        try {
+          const d = new Date(isoOrDate);
+          return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "2-digit" });
+        } catch (_) {
+          return String(isoOrDate || "");
+        }
+      }
+
+      function ensureAuthedOrRedirect() {
+        const token = getToken();
+        if (!token) {
+          window.location.hash = "#/login";
+          return "";
+        }
+        return token;
+      }
+
+      async function fetchMyRoadmaps() {
+        const token = ensureAuthedOrRedirect();
+        if (!token) return [];
+
+        clearHistoryError();
+        historyLoading.classList.remove("hidden");
+        historyList.innerHTML = "";
+
+        try {
+          const res = await fetch(`${API_BASE_URL}/my-roadmaps`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (res.status === 401) {
+            setToken("");
+            window.location.hash = "#/login";
+            return [];
+          }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || "Failed to fetch roadmaps.");
+          return data.roadmaps || [];
+        } catch (e) {
+          setHistoryError(e && e.message ? e.message : "Failed to load history.");
+          return [];
+        } finally {
+          historyLoading.classList.add("hidden");
+        }
+      }
+
+      function renderRoadmapFromPayload(payload) {
+        const data = payload || {};
+        const summary = data.summary || {};
+        weeksEl.textContent = summary.total_weeks ?? 0;
+        learnEl.textContent = summary.skills_to_learn ?? 0;
+        presentEl.textContent = summary.skills_present ?? 0;
+
+        // chart
+        const gapAnalysis = data.gap_analysis || {};
+        const missing = gapAnalysis.missing || [];
+        const partial = gapAnalysis.partial || [];
+        const gapSkills = [...missing, ...partial]
+          .sort((a, b) => (b.gap_score || 0) - (a.gap_score || 0))
+          .slice(0, 8);
+
+        const labels = gapSkills.map((s) => s.skill);
+        const currentLevels = gapSkills.map((s) => Number(s.current_level ?? 0));
+        const requiredLevels = gapSkills.map((s) => Number(s.required_level ?? 0));
+        // If current level is 0, Chart.js renders a zero-length bar (looks like it's missing).
+        // We draw a tiny epsilon bar, but tooltips still show the real value.
+        const currentLevelsPlot = currentLevels.map((v) => (v === 0 ? 0.001 : v));
+
+        destroyChartIfNeeded();
+        const ctx = document.getElementById("gapChart").getContext("2d");
+        gapChart = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels,
+            datasets: [
+              {
+                label: "Current Level",
+                data: currentLevelsPlot,
+                backgroundColor: "rgba(46, 204, 113, 0.28)",
+                borderColor: "rgba(46, 204, 113, 1)",
+                borderWidth: 2,
+              },
+              {
+                label: "Required Level",
+                data: requiredLevels,
+                backgroundColor: "rgba(83, 74, 183, 0.85)",
+                borderWidth: 0,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            indexAxis: "y",
+            scales: {
+              x: { min: 0, max: 1, ticks: { callback: (v) => Number(v).toFixed(1) } },
+              y: { ticks: { font: { size: 12 } } },
+            },
+            plugins: {
+              legend: { position: "bottom" },
+              tooltip: {
+                callbacks: {
+                  label: (context) => {
+                    const i = context.dataIndex;
+                    const datasetIndex = context.datasetIndex;
+                    if (datasetIndex === 0) return `Current Level: ${formatNum(currentLevels[i])}`;
+                    return `Required Level: ${formatNum(requiredLevels[i])}`;
+                  },
+                },
+              },
+            },
+          },
+        });
+
+        // Intentionally hide roadmap skills/cards on the dashboard.
+        if (roadmapEl) {
+          roadmapEl.innerHTML = "";
+          const roadmapCard = roadmapEl.closest(".roadmap-card");
+          if (roadmapCard) roadmapCard.style.display = "none";
+        }
+
+        // Update "Skill Assessments" list based on required skills from this roadmap.
+        currentRoadmap = data;
+        // Assessments UI lives on a separate page (view: #/assessments).
+
+        resultsEl.classList.remove("hidden");
+        resultsEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
+      function destroyFullRoadmapChartIfNeeded() {
+        if (fullRoadmapChart) {
+          fullRoadmapChart.destroy();
+          fullRoadmapChart = null;
+        }
+      }
+
+      function renderFullRoadmapFromPayload(payload) {
+        const data = payload || {};
+        const summary = data.summary || {};
+        fullWeeksEl.textContent = summary.total_weeks ?? 0;
+        fullLearnEl.textContent = summary.skills_to_learn ?? 0;
+        fullPresentEl.textContent = summary.skills_present ?? 0;
+
+        const gapAnalysis = data.gap_analysis || {};
+        const missing = gapAnalysis.missing || [];
+        const partial = gapAnalysis.partial || [];
+        const gapSkills = [...missing, ...partial]
+          .sort((a, b) => (b.gap_score || 0) - (a.gap_score || 0))
+          .slice(0, 8);
+
+        const labels = gapSkills.map((s) => s.skill);
+        const currentLevels = gapSkills.map((s) => Number(s.current_level ?? 0));
+        const requiredLevels = gapSkills.map((s) => Number(s.required_level ?? 0));
+        const currentLevelsPlot = currentLevels.map((v) => (v === 0 ? 0.001 : v));
+
+        destroyFullRoadmapChartIfNeeded();
+        const ctx = fullGapChartCanvas.getContext("2d");
+        fullRoadmapChart = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels,
+            datasets: [
+              {
+                label: "Current Level",
+                data: currentLevelsPlot,
+                backgroundColor: "rgba(46, 204, 113, 0.28)",
+                borderColor: "rgba(46, 204, 113, 1)",
+                borderWidth: 2,
+              },
+              {
+                label: "Required Level",
+                data: requiredLevels,
+                backgroundColor: "rgba(83, 74, 183, 0.85)",
+                borderWidth: 0,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            indexAxis: "y",
+            scales: {
+              x: { min: 0, max: 1, ticks: { callback: (v) => Number(v).toFixed(1) } },
+              y: { ticks: { font: { size: 12 } } },
+            },
+            plugins: {
+              legend: { position: "bottom" },
+              tooltip: {
+                callbacks: {
+                  label: (context) => {
+                    const i = context.dataIndex;
+                    const datasetIndex = context.datasetIndex;
+                    if (datasetIndex === 0) return `Current Level: ${formatNum(currentLevels[i])}`;
+                    return `Required Level: ${formatNum(requiredLevels[i])}`;
+                  },
+                },
+              },
+            },
+          },
+        });
+
+        fullRoadmapEl.innerHTML = "";
+        const learningPath = data.learning_pathway || [];
+        const byWeek = new Map();
+        for (const item of learningPath) {
+          const w = item.week || 0;
+          if (!byWeek.has(w)) byWeek.set(w, []);
+          byWeek.get(w).push(item);
+        }
+
+        const weeks = [...byWeek.keys()].sort((a, b) => a - b);
+        for (const w of weeks) {
+          const group = byWeek.get(w) || [];
+          group.sort((a, b) => (a.order || 0) - (b.order || 0));
+
+          const weekDiv = document.createElement("div");
+          weekDiv.className = "week-group";
+
+          const weekTitle = document.createElement("div");
+          weekTitle.className = "week-title";
+          weekTitle.textContent = `Week ${w}`;
+          weekDiv.appendChild(weekTitle);
+
+          const skillGrid = document.createElement("div");
+          skillGrid.className = "skill-grid";
+
+          for (const skill of group) {
+            const card = document.createElement("div");
+            card.className = "skill-card";
+
+            const skillTop = document.createElement("div");
+            skillTop.className = "skill-top";
+
+            const name = document.createElement("div");
+            name.className = "skill-name";
+            name.textContent = skill.skill || "";
+
+            const badge = document.createElement("div");
+            badge.className = `badge ${priorityBadgeClass(skill.priority)}`;
+            badge.textContent = skill.priority ? `Priority: ${skill.priority}` : "Priority: low";
+
+            skillTop.appendChild(name);
+            skillTop.appendChild(badge);
+
+            const chipRow = document.createElement("div");
+            chipRow.className = "chip-row";
+
+            const cat = document.createElement("div");
+            cat.className = "chip";
+            cat.textContent = skill.category ? `Category: ${skill.category}` : "Category: domain";
+            chipRow.appendChild(cat);
+
+            // Completion indicator for final badge.
+            const earnedBadge = getEarnedBadgeForSkill(skill.skill || "");
+            if (earnedBadge && String(earnedBadge).toLowerCase().includes("certified") && !String(earnedBadge).toLowerCase().includes("mcq")) {
+              const doneChip = document.createElement("div");
+              doneChip.className = "chip";
+              doneChip.textContent = "Completed";
+              doneChip.title = String(earnedBadge);
+              doneChip.style.borderColor = "rgba(46, 204, 113, 0.35)";
+              doneChip.style.background = "rgba(46, 204, 113, 0.12)";
+              chipRow.appendChild(doneChip);
+            }
+
+            const gap = document.createElement("p");
+            gap.className = "gap-score";
+            gap.textContent = `Gap Score: ${formatNum(skill.gap_score)}`;
+
+            const reason = document.createElement("p");
+            reason.className = "reason";
+            reason.innerHTML = `<em>${(skill.reason || "").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</em>`;
+
+            card.appendChild(skillTop);
+            card.appendChild(chipRow);
+            card.appendChild(gap);
+            card.appendChild(reason);
+            skillGrid.appendChild(card);
+          }
+
+          weekDiv.appendChild(skillGrid);
+          fullRoadmapEl.appendChild(weekDiv);
+        }
+
+        fullRoadmapResults.classList.remove("hidden");
+      }
+
+      async function loadFullRoadmapPage() {
+        if (!getToken()) {
+          window.location.hash = "#/login";
+          return;
+        }
+
+        fullRoadmapLoading.classList.remove("hidden");
+        fullRoadmapResults.classList.add("hidden");
+        fullRoadmapError.classList.add("hidden");
+        fullRoadmapError.textContent = "";
+
+        try {
+          const token = getToken();
+          let roadmapId = null;
+          if (fullRoadmapIdToLoad) roadmapId = fullRoadmapIdToLoad;
+
+          let res = null;
+          if (roadmapId) {
+            res = await fetch(`${API_BASE_URL}/roadmap/${encodeURIComponent(roadmapId)}`, {
+              headers: { Authorization: `Bearer ${token}` },
+            });
+          } else {
+            const metaRes = await fetch(`${API_BASE_URL}/my-roadmaps`, {
+              headers: { Authorization: `Bearer ${token}` },
+            });
+            const meta = await metaRes.json().catch(() => ({}));
+            if (metaRes.status === 401) {
+              setToken("");
+              window.location.hash = "#/login";
+              return;
+            }
+            if (!metaRes.ok) throw new Error(meta.detail || "Failed to load roadmap history.");
+
+            const roadmaps = meta.roadmaps || [];
+            if (!roadmaps.length) throw new Error("No roadmap found yet. Run Analyze first.");
+            roadmapId = roadmaps[0].roadmap_id;
+            res = await fetch(`${API_BASE_URL}/roadmap/${encodeURIComponent(roadmapId)}`, {
+              headers: { Authorization: `Bearer ${token}` },
+            });
+          }
+
+          const data = await res.json().catch(() => ({}));
+          if (res.status === 401) {
+            setToken("");
+            window.location.hash = "#/login";
+            return;
+          }
+          if (!res.ok) throw new Error(data.detail || "Failed to load roadmap.");
+
+          renderFullRoadmapFromPayload(data.roadmap || {});
+          fullRoadmapIdToLoad = null;
+        } catch (e) {
+          fullRoadmapError.textContent = e && e.message ? e.message : "Failed to load roadmap.";
+          fullRoadmapError.classList.remove("hidden");
+        } finally {
+          fullRoadmapLoading.classList.add("hidden");
+        }
+      }
+
+      function openScorePage(assessmentId) {
+        if (!assessmentId) return;
+        try {
+          localStorage.setItem(SCORE_ASSESSMENT_LS_KEY, String(assessmentId));
+        } catch (_) {}
+        window.location.hash = "#/score";
+      }
+
+      async function loadScorePage() {
+        try {
+          const token = getToken();
+          if (!token) {
+            window.location.hash = "#/login";
+            return;
+          }
+
+          scoreLoading.classList.remove("hidden");
+          scoreResults.classList.add("hidden");
+          scoreError.classList.add("hidden");
+          scoreError.textContent = "";
+
+          const aid = localStorage.getItem(SCORE_ASSESSMENT_LS_KEY) || "";
+          if (!aid) throw new Error("No assessment id found for scoring.");
+
+          const res = await fetch(`${API_BASE_URL}/score/${encodeURIComponent(aid)}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+
+          if (res.status === 401) {
+            setToken("");
+            window.location.hash = "#/login";
+            return;
+          }
+
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || "Failed to load score.");
+
+          const mcq = data.mcq_score_percentage ?? 0;
+          const written = data.written_score_percentage ?? 0;
+          const final = data.final_score_percentage ?? 0;
+
+          scoreMcqEl.textContent = `${mcq.toFixed(1)}%`;
+          scoreWrittenEl.textContent = `${written.toFixed(1)}%`;
+          scoreFinalEl.textContent = `${final.toFixed(1)}%`;
+          scoreApprovalEl.textContent = `${data.approval_chance || "-"} Approval`;
+
+          // Reasoning as text block
+          const reasoning = Array.isArray(data.reasoning) ? data.reasoning.join("\n") : (data.reasoning || "");
+          scoreReasoningEl.textContent = String(reasoning || "");
+
+          scoreLoading.classList.add("hidden");
+          scoreResults.classList.remove("hidden");
+        } catch (e) {
+          scoreLoading.classList.add("hidden");
+          scoreError.textContent = e && e.message ? e.message : "Failed to load score.";
+          scoreError.classList.remove("hidden");
+        }
+      }
+
+      function dedupeSkillsPreserveOrder(skills) {
+        const seen = new Set();
+        const out = [];
+        for (const s of skills || []) {
+          const val = String(s || "").trim();
+          const key = val.toLowerCase();
+          if (!val || seen.has(key)) continue;
+          seen.add(key);
+          out.push(val);
+        }
+        return out;
+      }
+
+      function extractKnownSkillsFromRoadmap(roadmapPayload) {
+        const present = (roadmapPayload && roadmapPayload.gap_analysis && roadmapPayload.gap_analysis.present) || [];
+        const skills = present
+          .map((x) => (x && x.skill ? x.skill : ""))
+          .filter(Boolean);
+        return dedupeSkillsPreserveOrder(skills);
+      }
+
+      function extractLearnedSkillsFromRoadmap(roadmapPayload) {
+        const pathway = (roadmapPayload && roadmapPayload.learning_pathway) || [];
+        const skills = pathway.map((x) => (x && x.skill ? x.skill : "")).filter(Boolean);
+        return dedupeSkillsPreserveOrder(skills);
+      }
+
+      async function loadLatestRoadmapDetailsForAssessments() {
+        const token = getToken();
+        if (!token) {
+          window.location.hash = "#/login";
+          throw new Error("Not authenticated.");
+        }
+
+        assessmentsLoading.classList.remove("hidden");
+        assessmentsSkillList.innerHTML = "";
+        assessmentsError.classList.add("hidden");
+        assessmentsError.textContent = "";
+
+        try {
+          const metaRes = await fetch(`${API_BASE_URL}/my-roadmaps`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (metaRes.status === 401) {
+            setToken("");
+            window.location.hash = "#/login";
+            throw new Error("Unauthorized.");
+          }
+          const meta = await metaRes.json().catch(() => ({}));
+          if (!metaRes.ok) throw new Error(meta.detail || "Failed to load roadmap history.");
+
+          const roadmaps = meta.roadmaps || [];
+          if (!roadmaps.length) {
+            throw new Error("No roadmap found yet. Run Analyze first.");
+          }
+
+          const roadmapId = roadmaps[0].roadmap_id;
+          const res = await fetch(`${API_BASE_URL}/roadmap/${encodeURIComponent(roadmapId)}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (res.status === 401) {
+            setToken("");
+            window.location.hash = "#/login";
+            throw new Error("Unauthorized.");
+          }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || "Failed to load roadmap.");
+
+          currentRoadmap = data.roadmap || {};
+        } finally {
+          assessmentsLoading.classList.add("hidden");
+        }
+      }
+
+      async function renderAssessmentsForCategory(category) {
+        const token = getToken();
+        if (!token) {
+          window.location.hash = "#/login";
+          return;
+        }
+
+        try {
+          assessmentsError.classList.add("hidden");
+          assessmentsError.textContent = "";
+
+          if (!currentRoadmap) {
+            await loadLatestRoadmapDetailsForAssessments();
+          }
+
+          let skills = [];
+          let titleText = "Skills";
+
+          if (category === "known") {
+            skills = extractKnownSkillsFromRoadmap(currentRoadmap);
+            titleText = `Known Skills (MCQ) • ${skills.length}`;
+          } else if (category === "learned") {
+            skills = extractLearnedSkillsFromRoadmap(currentRoadmap);
+            titleText = `Learned Skills / To Learn (MCQ) • ${skills.length}`;
+          } else {
+            throw new Error("Invalid category.");
+          }
+
+          assessmentsTitle.textContent = titleText;
+          assessmentsSkillList.innerHTML = "";
+
+          if (!skills.length) {
+            const empty = document.createElement("div");
+            empty.style.color = "rgba(255,255,255,0.75)";
+            empty.style.fontSize = "13px";
+            empty.textContent = category === "known" ? "No known skills found." : "No skills to learn found.";
+            assessmentsSkillList.appendChild(empty);
+            return;
+          }
+
+          for (const skill of skills) {
+            const item = document.createElement("div");
+            item.className = "history-item";
+
+            const left = document.createElement("div");
+            left.innerHTML = `<div style="font-weight: 950;">${skill}</div>
+              <div style="color: rgba(255,255,255,0.75); font-size: 13px; margin-top: 4px;">MCQ • 20 min</div>`;
+
+            const right = document.createElement("div");
+            right.style.display = "flex";
+            right.style.gap = "8px";
+            right.style.alignItems = "center";
+
+            const startBtn = document.createElement("button");
+            startBtn.className = "btn-small";
+            startBtn.type = "button";
+            startBtn.textContent = "Start Test";
+            startBtn.addEventListener("click", () => startMcqTest(skill));
+
+            right.appendChild(startBtn);
+            item.appendChild(left);
+            item.appendChild(right);
+
+            assessmentsSkillList.appendChild(item);
+          }
+        } catch (e) {
+          assessmentsError.textContent = e && e.message ? e.message : "Failed to load assessments.";
+          assessmentsError.classList.remove("hidden");
+        }
+      }
+
+      async function renderWrittenAssessmentsForCategory(category) {
+        const token = getToken();
+        if (!token) {
+          window.location.hash = "#/login";
+          return;
+        }
+
+        try {
+          writtenAssessmentsError.classList.add("hidden");
+          writtenAssessmentsError.textContent = "";
+
+          writtenAssessmentsLoading && writtenAssessmentsLoading.classList.remove("hidden");
+
+          if (!currentRoadmap) {
+            await loadLatestRoadmapDetailsForAssessments();
+          }
+
+          let skills = [];
+          let titleText = "Skills";
+
+          if (category === "known") {
+            skills = extractKnownSkillsFromRoadmap(currentRoadmap);
+            titleText = `Known Skills (Written) • ${skills.length}`;
+          } else if (category === "learned") {
+            skills = extractLearnedSkillsFromRoadmap(currentRoadmap);
+            titleText = `Learned Skills / To Learn (Written) • ${skills.length}`;
+          } else {
+            throw new Error("Invalid category.");
+          }
+
+          writtenAssessmentsTitle.textContent = titleText;
+          writtenAssessmentsSkillList.innerHTML = "";
+
+          if (!skills.length) {
+            const empty = document.createElement("div");
+            empty.style.color = "rgba(255,255,255,0.75)";
+            empty.style.fontSize = "13px";
+            empty.textContent = category === "known" ? "No known skills found." : "No skills to learn found.";
+            writtenAssessmentsSkillList.appendChild(empty);
+            return;
+          }
+
+          for (const skill of skills) {
+            const item = document.createElement("div");
+            item.className = "history-item";
+
+            const badge = getEarnedBadgeForSkill(skill);
+
+            const left = document.createElement("div");
+            left.innerHTML = `<div style="font-weight: 950;">${skill}</div>
+              <div style="color: rgba(255,255,255,0.75); font-size: 13px; margin-top: 4px;">
+                ${badge ? "Unlocked" : "MCQ required"} • Coding/Written
+              </div>`;
+
+            const right = document.createElement("div");
+            right.style.display = "flex";
+            right.style.gap = "8px";
+            right.style.alignItems = "center";
+
+            const startBtn = document.createElement("button");
+            startBtn.className = "btn-small";
+            startBtn.type = "button";
+            startBtn.textContent = badge ? "Start Written Test" : "Complete MCQ First";
+            startBtn.disabled = !badge;
+            startBtn.addEventListener("click", () => startCodingTest(skill));
+
+            right.appendChild(startBtn);
+            item.appendChild(left);
+            item.appendChild(right);
+            writtenAssessmentsSkillList.appendChild(item);
+          }
+        } catch (e) {
+          writtenAssessmentsError.textContent = e && e.message ? e.message : "Failed to load written tests.";
+          writtenAssessmentsError.classList.remove("hidden");
+        } finally {
+          writtenAssessmentsLoading && writtenAssessmentsLoading.classList.add("hidden");
+        }
+      }
+
+      function getSkillsToTest(roadmapPayload) {
+        const required = roadmapPayload && roadmapPayload.required_skills ? roadmapPayload.required_skills : [];
+        if (required && required.length) {
+          // Preserve order but remove duplicates (case-insensitive).
+          const seen = new Set();
+          const out = [];
+          for (const s of required) {
+            const key = String(s || "").trim().toLowerCase();
+            if (!key || seen.has(key)) continue;
+            seen.add(key);
+            out.push(String(s).trim());
+          }
+          return out;
+        }
+
+        const gap = (roadmapPayload && roadmapPayload.gap_analysis) || {};
+        const missing = gap.missing || [];
+        const partial = gap.partial || [];
+        const combined = [...missing, ...partial].map((x) => (x && x.skill ? String(x.skill) : "")).filter(Boolean);
+        return combined;
+      }
+
+      function setTestsPanelOpen(open) {
+        if (!testsPanel) return;
+        if (open) testsPanel.classList.remove("hidden");
+        else testsPanel.classList.add("hidden");
+      }
+
+      function renderSkillTestsFromRoadmap(roadmapPayload) {
+        const token = getToken();
+        if (!token) return;
+
+        const skills = getSkillsToTest(roadmapPayload);
+        testsList.innerHTML = "";
+        clearHistoryError();
+        if (!skills.length) {
+          setTestsPanelOpen(false);
+          return;
+        }
+
+        setTestsPanelOpen(true);
+        testsLoading.classList.add("hidden");
+        testsError.classList.add("hidden");
+
+        for (const skill of skills) {
+          const item = document.createElement("div");
+          item.className = "history-item";
+
+          const left = document.createElement("div");
+          const badge = getEarnedBadgeForSkill(skill);
+          left.innerHTML = `<div style="font-weight: 950;">${skill}</div>
+            <div style="color: rgba(255,255,255,0.75); font-size: 13px; margin-top: 4px;">
+              ${badge ? `Badge: ${badge}` : "MCQ • 20 min"}
+            </div>`;
+
+          const right = document.createElement("div");
+          right.style.display = "flex";
+          right.style.gap = "8px";
+          right.style.alignItems = "center";
+
+          const startBtn = document.createElement("button");
+          startBtn.className = "btn-small";
+          startBtn.type = "button";
+          startBtn.textContent = "Start Test";
+          startBtn.addEventListener("click", () => startMcqTest(skill));
+
+          right.appendChild(startBtn);
+          item.appendChild(left);
+          item.appendChild(right);
+          testsList.appendChild(item);
+        }
+      }
+
+      function formatTimeMMSS(ms) {
+        const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+        const mm = Math.floor(totalSeconds / 60);
+        const ss = totalSeconds % 60;
+        return `${mm.toString().padStart(2, "0")}:${ss.toString().padStart(2, "0")}`;
+      }
+
+      function resetMcqUI() {
+        mcqQuestionsEl.innerHTML = "";
+        mcqResult = null;
+        mcqAssessmentId = null;
+        mcqQuestions = [];
+        mcqAnswers = [];
+        mcqExpiresAtMs = 0;
+
+        mcqSubmitBtn.classList.remove("hidden");
+        if (mcqStartCodingBtn) mcqStartCodingBtn.classList.add("hidden");
+        mcqCloseBtn.classList.add("hidden");
+        mcqSubmitBtn.disabled = false;
+        mcqViewResultBtn.classList.add("hidden");
+        mcqResultPanel.classList.add("hidden");
+        mcqStatusBadge.textContent = "-";
+        mcqScoreText.textContent = "-";
+        mcqBadgeText.textContent = "";
+      }
+
+      function openMcqOverlay() {
+        mcqOverlay.classList.add("open");
+      }
+
+      function closeMcqOverlay() {
+        mcqOverlay.classList.remove("open");
+        if (mcqTimerInterval) clearInterval(mcqTimerInterval);
+        mcqTimerInterval = null;
+        resetMcqUI();
+      }
+
+      function renderMcqQuestions() {
+        mcqQuestionsEl.innerHTML = "";
+        const numQuestions = mcqQuestions.length;
+        mcqAnswers = new Array(numQuestions).fill(-1);
+
+        mcqQuestions.forEach((q, idx) => {
+          const wrap = document.createElement("div");
+          wrap.className = "mcq-q";
+
+          const title = document.createElement("div");
+          title.className = "mcq-q-title";
+          title.textContent = `Q${idx + 1}. ${q.question}`;
+          wrap.appendChild(title);
+
+          const options = document.createElement("div");
+          options.className = "mcq-options";
+
+          const optLabels = ["A", "B", "C", "D"];
+          for (let optIdx = 0; optIdx < 4; optIdx++) {
+            const optVal = optIdx;
+            const opt = document.createElement("div");
+            opt.className = "mcq-opt";
+
+            const radio = document.createElement("input");
+            radio.type = "radio";
+            radio.name = `mcq_${idx}`;
+            radio.value = String(optVal);
+
+            radio.addEventListener("change", () => {
+              mcqAnswers[idx] = optVal;
+            });
+
+            const label = document.createElement("label");
+            label.textContent = `${optLabels[optIdx]}: ${q.options[optIdx]}`;
+
+            opt.appendChild(radio);
+            opt.appendChild(label);
+            options.appendChild(opt);
+          }
+
+          wrap.appendChild(options);
+          mcqQuestionsEl.appendChild(wrap);
+        });
+      }
+
+      function updateMcqTimer() {
+        const nowMs = Date.now();
+        const left = mcqExpiresAtMs - nowMs;
+        mcqTimerEl.textContent = formatTimeMMSS(left);
+
+        if (left <= 0) {
+          if (mcqTimerInterval) clearInterval(mcqTimerInterval);
+          mcqTimerInterval = null;
+          // Time up: disable and submit automatically.
+          if (!mcqSubmitting) submitMcqAnswers(true);
+        }
+      }
+
+      async function startMcqTest(skill) {
+        const token = ensureAuthedOrRedirect();
+        if (!token) return;
+
+        resetMcqUI();
+        mcqSkillTitle.textContent = `Skill Test: ${skill}`;
+
+        mcqLoading.classList.remove("hidden");
+        openMcqOverlay();
+        mcqCloseBtn.classList.remove("hidden");
+        mcqQuestionsEl.innerHTML = "";
+
+        try {
+          const res = await fetch(`${API_BASE_URL}/generate-mcq`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ skill }),
+          });
+
+          if (res.status === 401) {
+            setToken("");
+            window.location.hash = "#/login";
+            return;
+          }
+
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err && err.detail ? err.detail : "Failed to generate MCQ.");
+          }
+
+          const data = await res.json();
+          mcqAssessmentId = data.assessment_id;
+          mcqQuestions = data.questions || [];
+
+          const expiresAt = new Date(data.expires_at).getTime();
+          mcqExpiresAtMs = Number.isFinite(expiresAt) ? expiresAt : Date.now() + 20 * 60 * 1000;
+
+          mcqLoading.classList.add("hidden");
+          renderMcqQuestions();
+
+          // Show timer immediately.
+          updateMcqTimer();
+          mcqTimerInterval = setInterval(updateMcqTimer, 1000);
+
+          // Allow submit.
+          mcqSubmitBtn.disabled = false;
+          mcqViewResultBtn.classList.add("hidden");
+          mcqResultPanel.classList.add("hidden");
+        } catch (e) {
+          mcqLoading.classList.add("hidden");
+          alert(e && e.message ? e.message : "Failed to start MCQ test.");
+          closeMcqOverlay();
+        }
+      }
+
+      async function submitMcqAnswers(autoTimed = false) {
+        const token = getToken();
+        if (!token || mcqSubmitting) return;
+        if (!mcqAssessmentId) return;
+
+        mcqSubmitting = true;
+        mcqSubmitBtn.disabled = true;
+        mcqSubmitBtn.textContent = autoTimed ? "Submitting..." : "Submitting...";
+
+        try {
+          const res = await fetch(`${API_BASE_URL}/submit-mcq`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              assessment_id: mcqAssessmentId,
+              answers: mcqAnswers,
+            }),
+          });
+
+          if (res.status === 401) {
+            setToken("");
+            window.location.hash = "#/login";
+            return;
+          }
+
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || "Failed to submit MCQ.");
+
+          mcqResult = data;
+          if (data && data.badge) setEarnedBadgeForSkill(data.skill, data.badge);
+          if (mcqStartCodingBtn) {
+            mcqStartCodingBtn.classList.toggle("hidden", !(data && data.passed === true));
+          }
+          // After submission: show "View Result" button.
+          mcqViewResultBtn.classList.remove("hidden");
+          mcqResultPanel.classList.add("hidden");
+
+          mcqStatusBadge.textContent = data.mcq_status === "passed" ? "PASSED" : "FAILED";
+          mcqScoreText.textContent = `${data.mcq_score}/${data.total_questions}`;
+          mcqBadgeText.textContent = data.badge ? `Badge: ${data.badge}` : "No badge earned this time.";
+        } catch (e) {
+          alert(e && e.message ? e.message : "Submission failed.");
+        } finally {
+          mcqSubmitting = false;
+          mcqSubmitBtn.textContent = "Submit";
+          mcqSubmitBtn.disabled = true;
+        }
+      }
+
+      // Hook up MCQ buttons once.
+      mcqCloseBtn.addEventListener("click", closeMcqOverlay);
+      mcqSubmitBtn.addEventListener("click", () => submitMcqAnswers(false));
+      mcqViewResultBtn.addEventListener("click", () => {
+        if (!mcqResult) return;
+        mcqResultPanel.classList.remove("hidden");
+      });
+
+      if (mcqStartCodingBtn) {
+        mcqStartCodingBtn.addEventListener("click", () => {
+          if (!mcqResult || !mcqResult.skill) return;
+          if (mcqResult.passed !== true) return;
+          closeMcqOverlay();
+          startCodingTest(mcqResult.skill);
+        });
+      }
+
+      function setCodingTimerDisplay(leftMs) {
+        codingTimerEl.textContent = formatTimeMMSS(leftMs);
+      }
+
+      function resetCodingUI() {
+        codingLoading.classList.add("hidden");
+        codingFinalSubmitted = false;
+        codingAssessmentId = null;
+        codingSkill = null;
+        codingQuestions = [];
+        codingCurrentQuestionIndex = 0;
+        codingAnswers = {};
+        codingExpiresAtMs = 0;
+        if (codingTimerInterval) clearInterval(codingTimerInterval);
+        codingTimerInterval = null;
+
+        codingQuestionPanel.classList.remove("hidden");
+        codingWaitPanel.classList.add("hidden");
+        codingStatusMessage && codingStatusMessage.classList.add("hidden");
+
+        if (codingEditorError) {
+          codingEditorError.textContent = "";
+          codingEditorError.classList.add("hidden");
+        }
+
+        codingCodeEditor.value = "";
+        codingLinesCount.textContent = "0 lines";
+
+        codingSubmitAnswerBtn.classList.remove("hidden");
+        codingSubmitAnswerBtn.disabled = false;
+        codingFinalSubmitBtn.classList.add("hidden");
+        if (codingCloseBtn) codingCloseBtn.classList.add("hidden");
+      }
+
+      function openCodingOverlay() {
+        if (!codingOverlay) return;
+        resetCodingUI();
+        codingOverlay.classList.add("open");
+      }
+
+      function closeCodingOverlay() {
+        if (!codingOverlay) return;
+        codingOverlay.classList.remove("open");
+        if (codingTimerInterval) clearInterval(codingTimerInterval);
+        codingTimerInterval = null;
+      }
+
+      function updateCodingLinesCount() {
+        const txt = codingCodeEditor.value || "";
+        const lineCount = txt ? txt.split(/\r?\n/).length : 0;
+        codingLinesCount.textContent = `${lineCount} lines`;
+      }
+
+      function renderCodingQuestion(index) {
+        const q = (codingQuestions || [])[index];
+        codingCurrentQuestionIndex = index;
+
+        if (!q) return;
+        const difficulty = q.difficulty ? String(q.difficulty) : "easy";
+        codingQuestionTitle.textContent = `Q${index + 1} (${difficulty})`;
+        codingQuestionPrompt.textContent = q.prompt || "";
+
+        const qid = q.question_id;
+        const existingCode = (codingAnswers && qid && codingAnswers[qid]) ? codingAnswers[qid] : "";
+        codingCodeEditor.value = existingCode || "";
+        updateCodingLinesCount();
+
+        codingEditorError && codingEditorError.classList.add("hidden");
+        codingEditorError && (codingEditorError.textContent = "");
+
+        // Button logic: Q1/Q2 only show Submit Answer. On Q3, show Final Submit after saving.
+        codingSubmitAnswerBtn.classList.remove("hidden");
+        codingSubmitAnswerBtn.disabled = false;
+        codingFinalSubmitBtn.classList.add("hidden");
+      }
+
+      function persistCodingSessionToLS(extra = {}) {
+        try {
+          localStorage.setItem(
+            CODING_LS_KEY,
+            JSON.stringify({
+              assessment_id: codingAssessmentId,
+              skill: codingSkill,
+              expires_at_ms: codingExpiresAtMs,
+              final_submitted: codingFinalSubmitted,
+              ...extra,
+            })
+          );
+        } catch (_) {}
+      }
+
+      function clearCodingSessionFromLS() {
+        try {
+          localStorage.removeItem(CODING_LS_KEY);
+        } catch (_) {}
+      }
+
+      async function checkCodingStatus() {
+        const token = getToken();
+        if (!token || !codingAssessmentId) return;
+        try {
+          const res = await fetch(`${API_BASE_URL}/coding-assessment-status?assessment_id=${encodeURIComponent(codingAssessmentId)}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.status === 401) {
+            setToken("");
+            window.location.hash = "#/login";
+            return;
+          }
+          if (!res.ok) throw new Error(data.detail || "Failed to fetch status.");
+
+          if (data.manager_status && data.manager_status !== "pending") {
+            const msg = data.manager_status === "passed" ? "Manager approved. Badge awarded." : "Manager rejected. Skill re-added to roadmap.";
+            codingStatusMessage && (codingStatusMessage.textContent = msg);
+            codingStatusMessage && codingStatusMessage.classList.remove("hidden");
+          } else {
+            codingStatusMessage && (codingStatusMessage.textContent = "Still waiting for manager approval...");
+            codingStatusMessage && codingStatusMessage.classList.remove("hidden");
+          }
+
+          if (data.badge) {
+            setEarnedBadgeForSkill(codingSkill, data.badge);
+            if (data.manager_status === "passed" && getRoute() === "dashboard") {
+              refreshDashboardRoadmapFromLatestIfAny().catch(() => {});
+            }
+          }
+        } catch (e) {
+          alert(e && e.message ? e.message : "Status check failed.");
+        }
+      }
+
+      async function finalSubmitCodingTest(fromAuto = false) {
+        if (!codingAssessmentId || codingFinalSubmitted) return;
+        const token = getToken();
+        if (!token) {
+          window.location.hash = "#/login";
+          return;
+        }
+
+        codingFinalSubmitted = true;
+        persistCodingSessionToLS({ final_submitted: true });
+
+        codingSubmitAnswerBtn.disabled = true;
+        codingFinalSubmitBtn.disabled = true;
+
+        try {
+          const res = await fetch(`${API_BASE_URL}/final-submit`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ assessment_id: codingAssessmentId }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.status === 401) {
+            setToken("");
+            window.location.hash = "#/login";
+            return;
+          }
+          if (!res.ok) throw new Error(data.detail || "Final submit failed.");
+
+          codingQuestionPanel.classList.add("hidden");
+          codingWaitPanel.classList.remove("hidden");
+          codingStatusMessage && (codingStatusMessage.textContent = "Waiting for manager approval...");
+          codingStatusMessage && codingStatusMessage.classList.remove("hidden");
+          clearCodingSessionFromLS();
+        } catch (e) {
+          if (fromAuto) {
+            // Best-effort: if final-submit fails during unload/timer, still show waiting.
+            codingQuestionPanel.classList.add("hidden");
+            codingWaitPanel.classList.remove("hidden");
+          } else {
+            alert(e && e.message ? e.message : "Final submit failed.");
+          }
+        }
+      }
+
+      async function submitCodingAnswer() {
+        if (!codingQuestions || !codingQuestions.length) return;
+        if (!codingAssessmentId) return;
+        const token = getToken();
+        if (!token) {
+          window.location.hash = "#/login";
+          return;
+        }
+        const q = codingQuestions[codingCurrentQuestionIndex];
+        if (!q) return;
+
+        const code = codingCodeEditor.value || "";
+        const lineCount = code ? code.split(/\r?\n/).length : 0;
+        updateCodingLinesCount();
+
+        if (lineCount > 500) {
+          codingEditorError.textContent = "Max 500 lines allowed.";
+          codingEditorError.classList.remove("hidden");
+          return;
+        }
+
+        codingEditorError && codingEditorError.classList.add("hidden");
+
+        codingSubmitAnswerBtn.disabled = true;
+        try {
+          const res = await fetch(`${API_BASE_URL}/submit-code`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              assessment_id: codingAssessmentId,
+              question_id: q.question_id,
+              code,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.status === 401) {
+            setToken("");
+            window.location.hash = "#/login";
+            return;
+          }
+          if (!res.ok) throw new Error(data.detail || "Failed to save answer.");
+
+          // Update local cached answers for resume.
+          if (q.question_id) codingAnswers[q.question_id] = code;
+
+          // Move to next question or enable final submit.
+          const nextIndex = codingCurrentQuestionIndex + 1;
+          if (nextIndex < codingQuestions.length) {
+            renderCodingQuestion(nextIndex);
+          } else {
+            // Q3 saved -> show final submit
+            codingFinalSubmitBtn.classList.remove("hidden");
+            codingSubmitAnswerBtn.classList.add("hidden");
+          }
+        } catch (e) {
+          codingSubmitAnswerBtn.disabled = false;
+          codingEditorError && (codingEditorError.textContent = e && e.message ? e.message : "Save failed.");
+          codingEditorError && codingEditorError.classList.remove("hidden");
+        } finally {
+          codingSubmitAnswerBtn.disabled = false;
+        }
+      }
+
+      function updateCodingTimer() {
+        if (!codingExpiresAtMs) return;
+        const left = codingExpiresAtMs - Date.now();
+        setCodingTimerDisplay(left);
+        if (left <= 0) {
+          if (codingTimerInterval) clearInterval(codingTimerInterval);
+          codingTimerInterval = null;
+          if (!codingFinalSubmitted) finalSubmitCodingTest(true);
+        }
+      }
+
+      async function startCodingTest(skill) {
+        const token = ensureAuthedOrRedirect();
+        if (!token) return;
+        if (!skill) return;
+
+        openCodingOverlay();
+        if (codingSkillTitle) {
+          const sn = String(skill || "").toLowerCase();
+          const isSoft = sn.includes("communication") || sn.includes("stakeholder") || sn.includes("negotiation");
+          codingSkillTitle.textContent = `${isSoft ? "Written Test" : "Coding Test"}: ${skill}`;
+        }
+        codingFinalSubmitted = false;
+        codingStatusMessage && codingStatusMessage.classList.add("hidden");
+        codingFinalSubmitBtn.classList.add("hidden");
+        codingSubmitAnswerBtn.classList.remove("hidden");
+        codingLoading.classList.remove("hidden");
+
+        const res = await fetch(`${API_BASE_URL}/generate-coding-test`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ skill }),
+        });
+
+        if (res.status === 401) {
+          setToken("");
+          window.location.hash = "#/login";
+          return;
+        }
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          codingLoading.classList.add("hidden");
+          alert(data.detail || "Failed to generate coding test.");
+          return;
+        }
+
+        codingAssessmentId = data.assessment_id;
+        codingSkill = data.skill;
+        codingQuestions = data.questions || [];
+        codingAnswers = {};
+        for (const a of data.answers || []) {
+          if (a && a.question_id && typeof a.code === "string") {
+            codingAnswers[a.question_id] = a.code;
+          }
+        }
+
+        codingCurrentQuestionIndex = Number.isFinite(data.current_question_index) ? data.current_question_index : 0;
+        codingExpiresAtMs = data.expires_at ? new Date(data.expires_at).getTime() : (Date.now() + 60 * 60 * 1000);
+
+        persistCodingSessionToLS({ final_submitted: data.submitted === true });
+
+        codingLoading.classList.add("hidden");
+        if (codingCloseBtn) codingCloseBtn.classList.remove("hidden");
+
+        codingFinalSubmitted = data.submitted === true;
+
+        // Timer
+        updateCodingTimer();
+        codingTimerInterval = setInterval(updateCodingTimer, 1000);
+
+        if (codingFinalSubmitted) {
+          codingQuestionPanel.classList.add("hidden");
+          codingWaitPanel.classList.remove("hidden");
+          codingStatusMessage && (codingStatusMessage.textContent = "Waiting for manager approval...");
+          codingStatusMessage && codingStatusMessage.classList.remove("hidden");
+          codingSubmitAnswerBtn.classList.add("hidden");
+          codingFinalSubmitBtn.classList.add("hidden");
+          return;
+        }
+
+        codingWaitPanel.classList.add("hidden");
+        codingQuestionPanel.classList.remove("hidden");
+        renderCodingQuestion(codingCurrentQuestionIndex);
+      }
+
+      // Button wiring
+      if (codingCloseBtn) codingCloseBtn.addEventListener("click", () => closeCodingOverlay());
+      codingSubmitAnswerBtn.addEventListener("click", submitCodingAnswer);
+      codingFinalSubmitBtn.addEventListener("click", () => finalSubmitCodingTest(false));
+      codingCheckStatusBtn.addEventListener("click", checkCodingStatus);
+      if (codingCheckScoreBtn) {
+        codingCheckScoreBtn.addEventListener("click", () => {
+          // Close overlay so the user sees the new page clearly.
+          closeCodingOverlay();
+          openScorePage(codingAssessmentId);
+        });
+      }
+      codingCodeEditor.addEventListener("input", updateCodingLinesCount);
+
+      // Anti-cheat best-effort: attempt final submit on refresh/tab-close.
+      window.onbeforeunload = function () {
+        try {
+          if (!codingAssessmentId || codingFinalSubmitted) return;
+          const token = getToken();
+          if (!token) return;
+          const payload = JSON.stringify({ assessment_id: codingAssessmentId });
+          fetch(`${API_BASE_URL}/final-submit`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+            body: payload,
+            keepalive: true,
+          }).catch(() => {});
+        } catch (_) {}
+      };
+
+      async function viewRoadmap(roadmapId) {
+        const token = ensureAuthedOrRedirect();
+        if (!token) return;
+
+        try {
+          const res = await fetch(`${API_BASE_URL}/roadmap/${encodeURIComponent(roadmapId)}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (res.status === 401) {
+            setToken("");
+            window.location.hash = "#/login";
+            return;
+          }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || "Failed to load roadmap.");
+          const roadmap = data.roadmap || {};
+          currentRoadmap = roadmap;
+          fullRoadmapIdToLoad = roadmapId;
+          historyPanel.classList.add("hidden");
+          window.location.hash = "#/roadmap";
+        } catch (e) {
+          setHistoryError(e && e.message ? e.message : "Failed to load roadmap.");
+        }
+      }
+
+      async function showHistory() {
+        historyPanel.classList.remove("hidden");
+        const roadmaps = await fetchMyRoadmaps();
+        historyList.innerHTML = "";
+        if (!roadmaps.length) {
+          const empty = document.createElement("div");
+          empty.style.color = "rgba(255,255,255,0.75)";
+          empty.style.fontSize = "13px";
+          empty.textContent = "No roadmaps found yet. Run an analysis to generate one.";
+          historyList.appendChild(empty);
+          return;
+        }
+
+        for (const r of roadmaps) {
+          const item = document.createElement("div");
+          item.className = "history-item";
+
+          const left = document.createElement("div");
+          const createdAt = r.created_at || "";
+          const summary = r.summary || {};
+          const skillsToLearn = summary.skills_to_learn ?? "-";
+          left.innerHTML = `<div style="font-weight: 900;">📅 ${formatDate(createdAt)}</div>
+            <div style="color: rgba(255,255,255,0.75); font-size: 13px; margin-top: 4px;">Skills to learn: ${skillsToLearn}</div>`;
+
+          const right = document.createElement("div");
+          right.style.display = "flex";
+          right.style.gap = "8px";
+
+          const viewBtn = document.createElement("button");
+          viewBtn.className = "btn-small";
+          viewBtn.type = "button";
+          viewBtn.textContent = "View";
+          viewBtn.addEventListener("click", () => viewRoadmap(r.roadmap_id));
+
+          const delBtn = document.createElement("button");
+          delBtn.className = "btn-small btn-logout";
+          delBtn.type = "button";
+          delBtn.textContent = "Delete";
+          delBtn.addEventListener("click", async () => {
+            const token = ensureAuthedOrRedirect();
+            if (!token) return;
+            if (!confirm("Delete this roadmap?")) return;
+            try {
+              const res = await fetch(`${API_BASE_URL}/roadmap/${encodeURIComponent(r.roadmap_id)}`, {
+                method: "DELETE",
+                headers: { Authorization: `Bearer ${token}` },
+              });
+              if (res.status === 401) {
+                setToken("");
+                window.location.hash = "#/login";
+                return;
+              }
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) throw new Error(data.detail || "Failed to delete roadmap.");
+              await showHistory();
+            } catch (e) {
+              setHistoryError(e && e.message ? e.message : "Delete failed.");
+            }
+          });
+
+          right.appendChild(viewBtn);
+          right.appendChild(delBtn);
+
+          item.appendChild(left);
+          item.appendChild(right);
+          historyList.appendChild(item);
+        }
+      }
+
+      function setFile(boxKind, file) {
+        if (!file) return;
+        if (boxKind === "resume") {
+          resumeFile = file;
+          resumeFilename.textContent = file.name;
+        } else {
+          jdFile = file;
+          jdFilename.textContent = file.name;
+        }
+      }
+
+      function setupDropZone(zoneEl, inputEl, boxKind) {
+        zoneEl.addEventListener("click", () => inputEl.click());
+
+        zoneEl.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          zoneEl.classList.add("dragover");
+        });
+
+        zoneEl.addEventListener("dragleave", () => {
+          zoneEl.classList.remove("dragover");
+        });
+
+        zoneEl.addEventListener("drop", (e) => {
+          e.preventDefault();
+          zoneEl.classList.remove("dragover");
+          const files = e.dataTransfer.files;
+          if (!files || files.length === 0) return;
+          setFile(boxKind, files[0]);
+        });
+
+        inputEl.addEventListener("change", () => {
+          const f = inputEl.files && inputEl.files[0];
+          setFile(boxKind, f || null);
+        });
+      }
+
+      setupDropZone(resumeBox, resumeInput, "resume");
+      setupDropZone(jdBox, jdInput, "jd");
+
+      function destroyChartIfNeeded() {
+        if (gapChart) {
+          gapChart.destroy();
+          gapChart = null;
+        }
+      }
+
+      function formatNum(x) {
+        const v = Number(x);
+        if (Number.isNaN(v)) return "-";
+        return v.toFixed(2);
+      }
+
+      function priorityBadgeClass(p) {
+        if (p === "high") return "high";
+        if (p === "medium") return "medium";
+        return "low";
+      }
+
+      async function analyze() {
+        const token = getToken();
+        if (!token) {
+          window.location.hash = "#/login";
+          return;
+        }
+
+        if (!resumeFile || !jdFile) {
+          alert("Please upload both your Resume and the Job Description (PDF or TXT).");
+          return;
+        }
+
+        analyzeBtn.disabled = true;
+        loadingEl.classList.remove("hidden");
+        resultsEl.classList.add("hidden");
+
+        destroyChartIfNeeded();
+        roadmapEl.innerHTML = "";
+
+        try {
+          const formData = new FormData();
+          formData.append("resume", resumeFile);
+          formData.append("job_description", jdFile);
+
+          const res = await fetch(`${API_BASE_URL}/analyze`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+            body: formData,
+          });
+
+          if (res.status === 401) {
+            setToken("");
+            window.location.hash = "#/login";
+            return;
+          }
+
+          if (!res.ok) {
+            let detail = "";
+            try {
+              const err = await res.json();
+              detail = err && err.detail ? err.detail : "";
+            } catch (_) {}
+            throw new Error(detail || "Backend returned an error.");
+          }
+
+          const data = await res.json();
+          renderRoadmapFromPayload(data);
+        } catch (err) {
+          alert(`Could not generate the roadmap. ${err && err.message ? err.message : "Please try again."}`);
+        } finally {
+          analyzeBtn.disabled = false;
+          loadingEl.classList.add("hidden");
+        }
+      }
+
+      analyzeBtn.addEventListener("click", analyze);
+      historyBtn.addEventListener("click", showHistory);
+      historyClose.addEventListener("click", () => historyPanel.classList.add("hidden"));
+
+      if (assessmentsBtn) {
+        assessmentsBtn.addEventListener("click", () => {
+          window.location.hash = "#/assessments";
+        });
+      }
+
+      if (fullRoadmapBtn) {
+        fullRoadmapBtn.addEventListener("click", () => {
+          window.location.hash = "#/roadmap";
+        });
+      }
+
+      if (fullRoadmapBackBtn) {
+        fullRoadmapBackBtn.addEventListener("click", () => {
+          window.location.hash = "#/dashboard";
+        });
+      }
+
+      if (scoreBackBtn) {
+        scoreBackBtn.addEventListener("click", () => {
+          // Return to dashboard (or coding overlay is already closed).
+          window.location.hash = "#/dashboard";
+        });
+      }
+
+      if (assessmentsBackBtn) {
+        assessmentsBackBtn.addEventListener("click", () => {
+          window.location.hash = "#/dashboard";
+        });
+      }
+
+      if (knownSkillsTestBtn) {
+        knownSkillsTestBtn.addEventListener("click", () => renderAssessmentsForCategory("known"));
+      }
+      if (learnedSkillsTestBtn) {
+        learnedSkillsTestBtn.addEventListener("click", () => renderAssessmentsForCategory("learned"));
+      }
+
+      if (writtenKnownSkillsTestBtn) {
+        writtenKnownSkillsTestBtn.addEventListener("click", () => renderWrittenAssessmentsForCategory("known"));
+      }
+      if (writtenLearnedSkillsTestBtn) {
+        writtenLearnedSkillsTestBtn.addEventListener("click", () => renderWrittenAssessmentsForCategory("learned"));
+      }
+
+      async function maybeResumeCodingFromLocalStorage() {
+        try {
+          const raw = localStorage.getItem(CODING_LS_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (!saved || !saved.assessment_id || !saved.skill) return;
+
+          const token = getToken();
+          if (!token) return;
+
+          const expiresAtMs = Number(saved.expires_at_ms || 0);
+          if (expiresAtMs && Date.now() > expiresAtMs) {
+            clearCodingSessionFromLS();
+            return;
+          }
+
+          const res = await fetch(`${API_BASE_URL}/coding-assessment-status?assessment_id=${encodeURIComponent(saved.assessment_id)}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) return;
+
+          if (data.submitted === true) {
+            // Show waiting panel without re-attempt.
+            openCodingOverlay();
+            codingAssessmentId = saved.assessment_id;
+            codingSkill = saved.skill;
+            codingFinalSubmitted = true;
+            codingQuestions = [];
+            codingQuestionPanel.classList.add("hidden");
+            codingWaitPanel.classList.remove("hidden");
+            codingStatusMessage && (codingStatusMessage.textContent = "Waiting for manager approval...");
+            codingStatusMessage && codingStatusMessage.classList.remove("hidden");
+            codingSubmitAnswerBtn.classList.add("hidden");
+            codingFinalSubmitBtn.classList.add("hidden");
+          } else {
+            // Resume the pending test.
+            startCodingTest(saved.skill);
+          }
+        } catch (_) {}
+      }
+
+      // Initial render
+      maybeResumeCodingFromLocalStorage().finally(() => renderRoute());
+    </script>
+  </body>
+</html>
+
