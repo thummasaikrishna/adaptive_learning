@@ -18,6 +18,8 @@ class UserModel(BaseModel):
 class RoadmapModel(BaseModel):
     roadmap_id: str
     user_id: str
+    detected_domain: str = "IT"
+    domain_confidence: float = 0.0
     resume_filename: str
     job_description_filename: str
     resume_skills: list[dict[str, Any]]

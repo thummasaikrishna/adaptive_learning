@@ -405,6 +405,159 @@
         display: inline-block;
       }
 
+      .chatbot-wrap {
+        margin-top: 14px;
+      }
+
+      .chatbot-messages {
+        max-height: 320px;
+        overflow: auto;
+        display: grid;
+        gap: 10px;
+        padding: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 12px;
+        background: rgba(0, 0, 0, 0.12);
+      }
+
+      .chat-msg {
+        max-width: 82%;
+        padding: 10px 12px;
+        border-radius: 12px;
+        font-size: 13px;
+        line-height: 1.45;
+        white-space: pre-wrap;
+      }
+
+      .chat-msg.user {
+        margin-left: auto;
+        background: rgba(83, 74, 183, 0.28);
+        border: 1px solid rgba(83, 74, 183, 0.4);
+      }
+
+      .chat-msg.bot {
+        margin-right: auto;
+        background: rgba(255, 255, 255, 0.07);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+      }
+
+      .chat-input-row {
+        display: flex;
+        gap: 10px;
+        margin-top: 10px;
+      }
+
+      .notify-wrap {
+        position: relative;
+      }
+
+      .notify-btn {
+        position: relative;
+        min-width: 44px;
+        display: inline-flex;
+        justify-content: center;
+        align-items: center;
+        font-size: 18px;
+      }
+
+      .notify-badge {
+        position: absolute;
+        top: -6px;
+        right: -6px;
+        min-width: 18px;
+        height: 18px;
+        border-radius: 999px;
+        background: #f1c40f;
+        color: #1d1237;
+        font-size: 11px;
+        font-weight: 900;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0 5px;
+      }
+
+      .notify-panel {
+        position: absolute;
+        top: 44px;
+        right: 0;
+        width: min(420px, 92vw);
+        background: rgba(25, 16, 48, 0.98);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 14px;
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+        z-index: 30;
+        padding: 10px;
+      }
+
+      .notify-item {
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 10px;
+        padding: 10px;
+        margin-top: 8px;
+        background: rgba(255, 255, 255, 0.03);
+      }
+
+      .notify-item.warning {
+        border-color: rgba(241, 196, 15, 0.45);
+        background: rgba(241, 196, 15, 0.08);
+      }
+
+      .notify-item.success {
+        border-color: rgba(46, 204, 113, 0.45);
+        background: rgba(46, 204, 113, 0.08);
+      }
+
+      .notify-item .time {
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 5px;
+      }
+
+      .importance-list {
+        display: grid;
+        gap: 8px;
+      }
+
+      .importance-item {
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 10px;
+        padding: 10px;
+        background: rgba(255, 255, 255, 0.03);
+      }
+
+      .importance-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 6px;
+      }
+
+      .importance-bar {
+        height: 8px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.12);
+        overflow: hidden;
+      }
+
+      .importance-fill {
+        height: 100%;
+        border-radius: 999px;
+      }
+
+      .importance-fill.high {
+        background: rgba(46, 204, 113, 0.95);
+      }
+
+      .importance-fill.medium {
+        background: rgba(241, 196, 15, 0.95);
+      }
+
+      .importance-fill.low {
+        background: rgba(231, 76, 60, 0.95);
+      }
+
       .loading {
         margin-top: 14px;
         display: flex;
@@ -657,6 +810,22 @@
 
           <div style="display:flex; gap: 10px; align-items:center; margin-bottom: 12px;">
             <button class="btn-small btn-logout" id="logout-btn" type="button">Logout</button>
+            <div class="notify-wrap">
+              <button class="btn-small notify-btn" id="notify-btn" type="button" title="Smart Notifications">🔔</button>
+              <span class="notify-badge hidden" id="notify-count">0</span>
+              <div class="notify-panel hidden" id="notify-panel">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                  <div style="font-weight:900;">Smart Notifications</div>
+                  <button class="btn-small" id="notify-refresh-btn" type="button">Refresh</button>
+                </div>
+                <div class="loading hidden" id="notify-loading" style="margin-top:8px;">
+                  <div class="spinner"></div>
+                  <div>Loading alerts...</div>
+                </div>
+                <div class="auth-error hidden" id="notify-error" style="margin-top:8px;"></div>
+                <div id="notify-list"></div>
+              </div>
+            </div>
             <div style="color: var(--muted); font-size: 13px;">Your analyses are saved to history.</div>
           </div>
 
@@ -707,7 +876,16 @@
           </div>
 
           <section class="card hidden results-grid" id="results">
+            <div class="btn-row" style="padding: 12px 16px 0; margin-bottom: 0;">
+              <button class="secondary-btn" id="download-report-btn" type="button" style="flex: 1;">
+                Download Report
+              </button>
+            </div>
             <div class="summary-cards" style="padding: 16px 16px 0">
+              <div class="stat-card">
+                <div class="stat-label">Detected Domain</div>
+                <div class="stat-value" id="detected-domain">-</div>
+              </div>
               <div class="stat-card">
                 <div class="stat-label">Weeks to Competency</div>
                 <div class="stat-value" id="weeks-to-competency">-</div>
@@ -725,6 +903,16 @@
             <div class="chart-card">
               <h3 style="margin: 0 0 10px">Skill Gap Chart</h3>
               <canvas id="gapChart"></canvas>
+            </div>
+
+            <div class="roadmap-card" style="padding: 16px;">
+              <h3 style="margin: 0 0 10px">Skill Importance Ranking</h3>
+              <div id="importance-loading" class="loading hidden">
+                <div class="spinner"></div>
+                <div>Loading skill importance...</div>
+              </div>
+              <div id="importance-error" class="auth-error hidden"></div>
+              <div id="importance-list" class="importance-list"></div>
             </div>
 
             <div class="roadmap-card">
@@ -814,7 +1002,10 @@
                     Full roadmap for your latest analysis
                   </div>
                 </div>
-                <button class="btn-small" id="full-roadmap-back-btn" type="button">Back</button>
+                <div style="display:flex; gap: 8px;">
+                  <button class="btn-small" id="full-roadmap-download-btn" type="button">Download Report</button>
+                  <button class="btn-small" id="full-roadmap-back-btn" type="button">Back</button>
+                </div>
               </div>
 
               <div class="loading hidden" id="full-roadmap-loading">
@@ -824,6 +1015,10 @@
 
               <section class="results-grid hidden" id="full-roadmap-results" style="grid-template-columns: 1fr;">
                 <div class="summary-cards" style="padding: 16px 16px 0">
+                  <div class="stat-card">
+                    <div class="stat-label">Detected Domain</div>
+                    <div class="stat-value" id="full-detected-domain">-</div>
+                  </div>
                   <div class="stat-card">
                     <div class="stat-label">Weeks to Competency</div>
                     <div class="stat-value" id="full-weeks-to-competency">-</div>
@@ -843,9 +1038,31 @@
                   <canvas id="full-gapChart"></canvas>
                 </div>
 
+                <div class="roadmap-card" style="padding: 16px;">
+                  <h3 style="margin: 0 0 10px">Skill Importance Ranking</h3>
+                  <div id="full-importance-loading" class="loading hidden">
+                    <div class="spinner"></div>
+                    <div>Loading skill importance...</div>
+                  </div>
+                  <div id="full-importance-error" class="auth-error hidden"></div>
+                  <div id="full-importance-list" class="importance-list"></div>
+                </div>
+
                 <div class="roadmap-card" style="padding: 16px 16px 16px;">
                   <h3 style="margin: 0 0 10px">Learning Roadmap</h3>
                   <div class="roadmap" id="full-roadmap"></div>
+                </div>
+
+                <div class="roadmap-card chatbot-wrap" style="padding: 16px;">
+                  <h3 style="margin: 0 0 10px">AI Learning Assistant</h3>
+                  <div style="color: var(--muted); font-size: 13px; margin-bottom: 10px;">
+                    Ask why a skill is in your roadmap, learning order, or what to do next.
+                  </div>
+                  <div class="chatbot-messages" id="chatbot-messages"></div>
+                  <div class="chat-input-row">
+                    <input class="input" id="chatbot-input" type="text" placeholder="Ask about your roadmap..." />
+                    <button class="btn-small" id="chatbot-send-btn" type="button">Send</button>
+                  </div>
                 </div>
               </section>
 
@@ -1004,6 +1221,7 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
     <script>
       const API_BASE_URL = "http://127.0.0.1:8004";
       const TOKEN_KEY = "token";
@@ -1082,6 +1300,8 @@
         }
         showView("view-dashboard");
         refreshDashboardRoadmapFromLatestIfAny().catch(() => {});
+        loadNotifications().catch(() => {});
+        loadSkillImportance(importanceLoading, importanceError, importanceList).catch(() => {});
       }
 
       window.addEventListener("hashchange", renderRoute);
@@ -1118,6 +1338,7 @@
           const roadmap = data.roadmap || {};
           currentRoadmap = roadmap;
           renderRoadmapFromPayload(roadmap);
+          loadSkillImportance(importanceLoading, importanceError, importanceList);
         } catch (_) {}
       }
 
@@ -1162,6 +1383,7 @@
           if (!res.ok) throw new Error(data.detail || "Login failed.");
           setToken(data.access_token || "");
           window.location.hash = "#/dashboard";
+          setTimeout(() => loadNotifications(), 0);
         } catch (err) {
           showError(loginError, err && err.message ? err.message : "Login failed. Please try again.");
         }
@@ -1187,6 +1409,7 @@
           if (!res.ok) throw new Error(data.detail || "Signup failed.");
           setToken(data.access_token || "");
           window.location.hash = "#/dashboard";
+          setTimeout(() => loadNotifications(), 0);
         } catch (err) {
           showError(signupError, err && err.message ? err.message : "Signup failed. Please try again.");
         }
@@ -1199,6 +1422,8 @@
       const logoutBtn = document.getElementById("logout-btn");
       logoutBtn.addEventListener("click", () => {
         setToken("");
+        if (notifyPanel) notifyPanel.classList.add("hidden");
+        if (notifyCount) notifyCount.classList.add("hidden");
         window.location.hash = "#/login";
       });
 
@@ -1213,28 +1438,48 @@
       const historyBtn = document.getElementById("history-btn");
       const assessmentsBtn = document.getElementById("assessments-btn");
       const fullRoadmapBtn = document.getElementById("full-roadmap-btn");
+      const downloadReportBtn = document.getElementById("download-report-btn");
       const historyPanel = document.getElementById("history-panel");
       const historyClose = document.getElementById("history-close");
       const historyLoading = document.getElementById("history-loading");
       const historyList = document.getElementById("history-list");
       const historyError = document.getElementById("history-error");
+      const notifyBtn = document.getElementById("notify-btn");
+      const notifyCount = document.getElementById("notify-count");
+      const notifyPanel = document.getElementById("notify-panel");
+      const notifyRefreshBtn = document.getElementById("notify-refresh-btn");
+      const notifyLoading = document.getElementById("notify-loading");
+      const notifyError = document.getElementById("notify-error");
+      const notifyList = document.getElementById("notify-list");
       const loadingEl = document.getElementById("loading");
       const resultsEl = document.getElementById("results");
+      const importanceLoading = document.getElementById("importance-loading");
+      const importanceError = document.getElementById("importance-error");
+      const importanceList = document.getElementById("importance-list");
       const weeksEl = document.getElementById("weeks-to-competency");
       const learnEl = document.getElementById("skills-to-learn");
       const presentEl = document.getElementById("skills-already-present");
+      const detectedDomainEl = document.getElementById("detected-domain");
       const roadmapEl = document.getElementById("roadmap");
 
       // Full roadmap view refs
       const fullRoadmapBackBtn = document.getElementById("full-roadmap-back-btn");
+      const fullRoadmapDownloadBtn = document.getElementById("full-roadmap-download-btn");
       const fullRoadmapLoading = document.getElementById("full-roadmap-loading");
       const fullRoadmapResults = document.getElementById("full-roadmap-results");
       const fullRoadmapError = document.getElementById("full-roadmap-error");
+      const fullImportanceLoading = document.getElementById("full-importance-loading");
+      const fullImportanceError = document.getElementById("full-importance-error");
+      const fullImportanceList = document.getElementById("full-importance-list");
       const fullWeeksEl = document.getElementById("full-weeks-to-competency");
       const fullLearnEl = document.getElementById("full-skills-to-learn");
       const fullPresentEl = document.getElementById("full-skills-already-present");
+      const fullDetectedDomainEl = document.getElementById("full-detected-domain");
       const fullRoadmapEl = document.getElementById("full-roadmap");
       const fullGapChartCanvas = document.getElementById("full-gapChart");
+      const chatbotMessagesEl = document.getElementById("chatbot-messages");
+      const chatbotInputEl = document.getElementById("chatbot-input");
+      const chatbotSendBtn = document.getElementById("chatbot-send-btn");
 
       let resumeFile = null;
       let jdFile = null;
@@ -1242,6 +1487,7 @@
 
       let fullRoadmapChart = null;
       let fullRoadmapIdToLoad = null;
+      let chatbotBusy = false;
 
       // Score view refs
       const scoreBackBtn = document.getElementById("score-back-btn");
@@ -1290,6 +1536,7 @@
       const mcqBadgeText = document.getElementById("mcq-badge-text");
 
       let currentRoadmap = null;
+      let currentRoadmapId = null;
       let mcqAssessmentId = null;
       let mcqQuestions = [];
       let mcqAnswers = [];
@@ -1372,6 +1619,155 @@
         historyError.classList.add("hidden");
       }
 
+      function priorityCssFromScore(score) {
+        const v = Number(score || 0);
+        if (v >= 80) return "high";
+        if (v >= 60) return "medium";
+        return "low";
+      }
+
+      function renderSkillImportanceList(skills, targetEl) {
+        if (!targetEl) return;
+        targetEl.innerHTML = "";
+        const list = Array.isArray(skills) ? skills.slice(0, 12) : [];
+        if (!list.length) {
+          const item = document.createElement("div");
+          item.className = "importance-item";
+          item.textContent = "No ranked skills available yet.";
+          targetEl.appendChild(item);
+          return;
+        }
+
+        list.forEach((s, i) => {
+          const score = Number((s && s.importance) || 0);
+          const skillName = String((s && s.name) || "-");
+          const label = String((s && s.priority_label) || "");
+          const reason = String((s && s.reason) || "");
+          const levelCss = priorityCssFromScore(score);
+
+          const item = document.createElement("div");
+          item.className = "importance-item";
+          item.title = reason;
+
+          const top = document.createElement("div");
+          top.className = "importance-top";
+          top.innerHTML = `<div style="font-weight:900;">${i < 3 ? "🔥 " : ""}${skillName}</div><div style="font-weight:900;">${score.toFixed(0)}%</div>`;
+
+          const meta = document.createElement("div");
+          meta.style.color = "var(--muted)";
+          meta.style.fontSize = "12px";
+          meta.style.marginBottom = "6px";
+          meta.textContent = label;
+
+          const bar = document.createElement("div");
+          bar.className = "importance-bar";
+          bar.innerHTML = `<div class="importance-fill ${levelCss}" style="width:${Math.max(0, Math.min(100, score))}%;"></div>`;
+
+          const why = document.createElement("div");
+          why.style.fontSize = "12px";
+          why.style.color = "rgba(255,255,255,0.78)";
+          why.style.marginTop = "6px";
+          why.textContent = reason;
+
+          item.appendChild(top);
+          item.appendChild(meta);
+          item.appendChild(bar);
+          item.appendChild(why);
+          targetEl.appendChild(item);
+        });
+      }
+
+      async function loadSkillImportance(targetLoadingEl, targetErrorEl, targetListEl) {
+        const token = getToken();
+        if (!token) return;
+        if (targetLoadingEl) targetLoadingEl.classList.remove("hidden");
+        if (targetErrorEl) {
+          targetErrorEl.classList.add("hidden");
+          targetErrorEl.textContent = "";
+        }
+        try {
+          const res = await fetch(`${API_BASE_URL}/skill-importance/me`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.status === 401) {
+            setToken("");
+            window.location.hash = "#/login";
+            return;
+          }
+          if (!res.ok) throw new Error(data.detail || "Failed to load skill importance.");
+          renderSkillImportanceList(data.skills || [], targetListEl);
+        } catch (e) {
+          if (targetErrorEl) {
+            targetErrorEl.textContent = e && e.message ? e.message : "Failed to load skill importance.";
+            targetErrorEl.classList.remove("hidden");
+          }
+          renderSkillImportanceList([], targetListEl);
+        } finally {
+          if (targetLoadingEl) targetLoadingEl.classList.add("hidden");
+        }
+      }
+
+      function renderNotifications(payload) {
+        const notes = (payload && payload.notifications) || [];
+        notifyList.innerHTML = "";
+        if (!notes.length) {
+          const empty = document.createElement("div");
+          empty.className = "notify-item";
+          empty.textContent = "No alerts right now.";
+          notifyList.appendChild(empty);
+          return;
+        }
+        for (const n of notes) {
+          const item = document.createElement("div");
+          const level = String((n && n.level) || "info");
+          item.className = `notify-item ${level}`;
+
+          const msg = document.createElement("div");
+          msg.textContent = String((n && n.message) || "Notification");
+
+          const time = document.createElement("div");
+          time.className = "time";
+          time.textContent = String((n && n.relative_time) || "");
+
+          item.appendChild(msg);
+          item.appendChild(time);
+          notifyList.appendChild(item);
+        }
+      }
+
+      async function loadNotifications() {
+        const token = getToken();
+        if (!token) return;
+
+        notifyLoading.classList.remove("hidden");
+        notifyError.classList.add("hidden");
+        notifyError.textContent = "";
+        try {
+          const res = await fetch(`${API_BASE_URL}/notifications/me`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.status === 401) {
+            setToken("");
+            window.location.hash = "#/login";
+            return;
+          }
+          if (!res.ok) throw new Error(data.detail || "Failed to fetch notifications.");
+          renderNotifications(data);
+          const unread = Number(data.unread_count || 0);
+          if (notifyCount) {
+            notifyCount.textContent = unread > 99 ? "99+" : String(unread);
+            notifyCount.classList.toggle("hidden", unread <= 0);
+          }
+        } catch (e) {
+          notifyError.textContent = e && e.message ? e.message : "Failed to load notifications.";
+          notifyError.classList.remove("hidden");
+        } finally {
+          notifyLoading.classList.add("hidden");
+        }
+      }
+
       function formatDate(isoOrDate) {
         try {
           const d = new Date(isoOrDate);
@@ -1421,6 +1817,8 @@
       function renderRoadmapFromPayload(payload) {
         const data = payload || {};
         const summary = data.summary || {};
+        const domain = data.detected_domain || "IT";
+        if (detectedDomainEl) detectedDomainEl.textContent = domain;
         weeksEl.textContent = summary.total_weeks ?? 0;
         learnEl.textContent = summary.skills_to_learn ?? 0;
         presentEl.textContent = summary.skills_present ?? 0;
@@ -1495,6 +1893,7 @@
 
         // Update "Skill Assessments" list based on required skills from this roadmap.
         currentRoadmap = data;
+        currentRoadmapId = (data.db_records && data.db_records.roadmap_id) || data.roadmap_id || currentRoadmapId;
         // Assessments UI lives on a separate page (view: #/assessments).
 
         resultsEl.classList.remove("hidden");
@@ -1510,6 +1909,8 @@
 
       function renderFullRoadmapFromPayload(payload) {
         const data = payload || {};
+        currentRoadmap = data;
+        if (fullDetectedDomainEl) fullDetectedDomainEl.textContent = data.detected_domain || "IT";
         const summary = data.summary || {};
         fullWeeksEl.textContent = summary.total_weeks ?? 0;
         fullLearnEl.textContent = summary.skills_to_learn ?? 0;
@@ -1658,11 +2059,212 @@
         fullRoadmapResults.classList.remove("hidden");
       }
 
+      function buildRoadmapLines(roadmapPayload) {
+        const data = roadmapPayload || {};
+        const lines = [];
+        lines.push(`Detected Domain: ${data.detected_domain || "IT"}`);
+        lines.push("");
+        const summary = data.summary || {};
+        lines.push(`Weeks to Competency: ${summary.total_weeks ?? 0}`);
+        lines.push(`Skills to Learn: ${summary.skills_to_learn ?? 0}`);
+        lines.push(`Skills Already Present: ${summary.skills_present ?? 0}`);
+        lines.push("");
+
+        const learningPath = data.learning_pathway || [];
+        const byWeek = new Map();
+        for (const item of learningPath) {
+          const w = item.week || 0;
+          if (!byWeek.has(w)) byWeek.set(w, []);
+          byWeek.get(w).push(item);
+        }
+
+        const weeks = [...byWeek.keys()].sort((a, b) => a - b);
+        for (const w of weeks) {
+          lines.push(`Week ${w}`);
+          const group = byWeek.get(w) || [];
+          group.sort((a, b) => (a.order || 0) - (b.order || 0));
+          for (const s of group) {
+            const skillName = s.skill || "-";
+            const priority = s.priority || "low";
+            const category = s.category || "domain";
+            const reason = (s.reason || "").replace(/\s+/g, " ").trim();
+            lines.push(`- ${skillName} | Priority: ${priority} | Category: ${category}`);
+            if (reason) lines.push(`  Reason: ${reason}`);
+          }
+          lines.push("");
+        }
+        return lines;
+      }
+
+      function getActiveChartCanvasForReport() {
+        const route = getRoute();
+        if (route === "roadmap" && fullGapChartCanvas) return fullGapChartCanvas;
+        return document.getElementById("gapChart");
+      }
+
+      function escapeHtml(s) {
+        return String(s || "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;");
+      }
+
+      function appendChatMessage(role, text) {
+        if (!chatbotMessagesEl) return;
+        const node = document.createElement("div");
+        node.className = `chat-msg ${role === "user" ? "user" : "bot"}`;
+        node.innerHTML = escapeHtml(text || "");
+        chatbotMessagesEl.appendChild(node);
+        chatbotMessagesEl.scrollTop = chatbotMessagesEl.scrollHeight;
+      }
+
+      function resetChatbotUI() {
+        if (!chatbotMessagesEl) return;
+        chatbotMessagesEl.innerHTML = "";
+        appendChatMessage(
+          "bot",
+          "Hi! I am your AI Learning Assistant. Ask why a skill is prioritized, what to learn next, or how your roadmap was ordered."
+        );
+      }
+
+      function setChatbotBusy(isBusy) {
+        chatbotBusy = !!isBusy;
+        if (chatbotSendBtn) chatbotSendBtn.disabled = chatbotBusy;
+        if (chatbotInputEl) chatbotInputEl.disabled = chatbotBusy;
+      }
+
+      async function sendChatbotQuery() {
+        if (chatbotBusy || !chatbotInputEl || !chatbotMessagesEl) return;
+        const q = (chatbotInputEl.value || "").trim();
+        if (!q) return;
+        if (!getToken()) {
+          window.location.hash = "#/login";
+          return;
+        }
+
+        appendChatMessage("user", q);
+        chatbotInputEl.value = "";
+        setChatbotBusy(true);
+        appendChatMessage("bot", "Thinking...");
+
+        try {
+          const res = await fetch(`${API_BASE_URL}/chatbot`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${getToken()}`,
+            },
+            body: JSON.stringify({
+              user_query: q,
+              roadmap_id: currentRoadmapId || undefined,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.status === 401) {
+            setToken("");
+            window.location.hash = "#/login";
+            return;
+          }
+          if (!res.ok) throw new Error(data.detail || "Chatbot request failed.");
+
+          const msgs = chatbotMessagesEl.querySelectorAll(".chat-msg.bot");
+          const last = msgs[msgs.length - 1];
+          if (last && last.textContent === "Thinking...") {
+            last.textContent = data.answer || "No response.";
+          } else {
+            appendChatMessage("bot", data.answer || "No response.");
+          }
+          chatbotMessagesEl.scrollTop = chatbotMessagesEl.scrollHeight;
+        } catch (e) {
+          const msgs = chatbotMessagesEl.querySelectorAll(".chat-msg.bot");
+          const last = msgs[msgs.length - 1];
+          const errText = e && e.message ? e.message : "Could not get chatbot answer.";
+          if (last && last.textContent === "Thinking...") {
+            last.textContent = `Error: ${errText}`;
+          } else {
+            appendChatMessage("bot", `Error: ${errText}`);
+          }
+        } finally {
+          setChatbotBusy(false);
+          chatbotInputEl.focus();
+        }
+      }
+
+      async function downloadReport() {
+        const data = currentRoadmap || {};
+        if (!data || !data.learning_pathway) {
+          alert("No roadmap data found. Please generate or open a roadmap first.");
+          return;
+        }
+        if (!window.jspdf || !window.jspdf.jsPDF) {
+          alert("PDF library not loaded. Please refresh and try again.");
+          return;
+        }
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF("p", "mm", "a4");
+
+        let y = 14;
+        const pageW = 210;
+        const margin = 12;
+        const maxW = pageW - margin * 2;
+
+        doc.setFontSize(16);
+        doc.text("Adaptive Learning Engine - Report", margin, y);
+        y += 8;
+        doc.setFontSize(10);
+        doc.text(`Generated: ${new Date().toLocaleString()}`, margin, y);
+        y += 8;
+
+        // Chart image
+        const canvas = getActiveChartCanvasForReport();
+        if (canvas && canvas.toDataURL) {
+          try {
+            const img = canvas.toDataURL("image/png", 1.0);
+            doc.setFontSize(12);
+            doc.text("Skill Gap Chart", margin, y);
+            y += 4;
+            const imgW = maxW;
+            const imgH = 70;
+            doc.addImage(img, "PNG", margin, y, imgW, imgH);
+            y += imgH + 8;
+          } catch (_) {
+            // Continue without chart if canvas export fails
+          }
+        }
+
+        if (y > 250) {
+          doc.addPage();
+          y = 14;
+        }
+
+        doc.setFontSize(12);
+        doc.text("Learning Roadmap", margin, y);
+        y += 6;
+        doc.setFontSize(10);
+
+        const lines = buildRoadmapLines(data);
+        for (const line of lines) {
+          const wrapped = doc.splitTextToSize(line, maxW);
+          if (y + wrapped.length * 5 > 285) {
+            doc.addPage();
+            y = 14;
+          }
+          doc.text(wrapped, margin, y);
+          y += wrapped.length * 5;
+        }
+
+        const filename = `adaptive_learning_report_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.pdf`;
+        doc.save(filename);
+      }
+
       async function loadFullRoadmapPage() {
         if (!getToken()) {
           window.location.hash = "#/login";
           return;
         }
+        resetChatbotUI();
+        setChatbotBusy(false);
 
         fullRoadmapLoading.classList.remove("hidden");
         fullRoadmapResults.classList.add("hidden");
@@ -1708,8 +2310,11 @@
           if (!res.ok) throw new Error(data.detail || "Failed to load roadmap.");
 
           renderFullRoadmapFromPayload(data.roadmap || {});
+          loadSkillImportance(fullImportanceLoading, fullImportanceError, fullImportanceList);
+          currentRoadmapId = roadmapId || ((data.roadmap && data.roadmap.roadmap_id) ? data.roadmap.roadmap_id : null);
           fullRoadmapIdToLoad = null;
         } catch (e) {
+          currentRoadmapId = null;
           fullRoadmapError.textContent = e && e.message ? e.message : "Failed to load roadmap.";
           fullRoadmapError.classList.remove("hidden");
         } finally {
@@ -2856,6 +3461,7 @@
 
           const data = await res.json();
           renderRoadmapFromPayload(data);
+          loadNotifications();
         } catch (err) {
           alert(`Could not generate the roadmap. ${err && err.message ? err.message : "Please try again."}`);
         } finally {
@@ -2867,6 +3473,25 @@
       analyzeBtn.addEventListener("click", analyze);
       historyBtn.addEventListener("click", showHistory);
       historyClose.addEventListener("click", () => historyPanel.classList.add("hidden"));
+      if (notifyBtn) {
+        notifyBtn.addEventListener("click", async () => {
+          notifyPanel.classList.toggle("hidden");
+          if (!notifyPanel.classList.contains("hidden")) {
+            await loadNotifications();
+          }
+        });
+      }
+      if (notifyRefreshBtn) {
+        notifyRefreshBtn.addEventListener("click", loadNotifications);
+      }
+      document.addEventListener("click", (e) => {
+        if (!notifyPanel || notifyPanel.classList.contains("hidden")) return;
+        const target = e.target;
+        if (!(target instanceof Node)) return;
+        if (!notifyPanel.contains(target) && notifyBtn && !notifyBtn.contains(target)) {
+          notifyPanel.classList.add("hidden");
+        }
+      });
 
       if (assessmentsBtn) {
         assessmentsBtn.addEventListener("click", () => {
@@ -2878,6 +3503,14 @@
         fullRoadmapBtn.addEventListener("click", () => {
           window.location.hash = "#/roadmap";
         });
+      }
+
+      if (downloadReportBtn) {
+        downloadReportBtn.addEventListener("click", downloadReport);
+      }
+
+      if (fullRoadmapDownloadBtn) {
+        fullRoadmapDownloadBtn.addEventListener("click", downloadReport);
       }
 
       if (fullRoadmapBackBtn) {
@@ -2911,6 +3544,18 @@
       }
       if (writtenLearnedSkillsTestBtn) {
         writtenLearnedSkillsTestBtn.addEventListener("click", () => renderWrittenAssessmentsForCategory("learned"));
+      }
+
+      if (chatbotSendBtn) {
+        chatbotSendBtn.addEventListener("click", sendChatbotQuery);
+      }
+      if (chatbotInputEl) {
+        chatbotInputEl.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            sendChatbotQuery();
+          }
+        });
       }
 
       async function maybeResumeCodingFromLocalStorage() {
@@ -2956,7 +3601,10 @@
       }
 
       // Initial render
-      maybeResumeCodingFromLocalStorage().finally(() => renderRoute());
+      maybeResumeCodingFromLocalStorage().finally(() => {
+        renderRoute();
+        if (getToken()) loadNotifications();
+      });
     </script>
   </body>
 </html>

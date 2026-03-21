@@ -32,6 +32,24 @@ SKILL_PREREQUISITES: dict[str, list[str]] = {
     "A/B Testing": ["Statistics"],
     "Stakeholder Mgmt": ["Negotiation"],
     "Data Viz": ["Excel"],
+    "Data Visualization": ["Excel"],
+
+    # Sales domain
+    "Lead Generation": ["Communication"],
+    "Client Relationship Management": ["Communication"],
+    "Pipeline Management": ["Lead Generation", "CRM Tools"],
+    "Sales Forecasting": ["Pipeline Management"],
+    "Objection Handling": ["Communication", "Negotiation"],
+    "Presentation Skills": ["Communication"],
+
+    # Healthcare domain
+    "Clinical Skills": ["Medical Terminology", "Patient Care"],
+    "Monitoring": ["Vital Signs Monitoring"],
+    "Diagnosis": ["Medical Terminology", "Clinical Skills"],
+    "Medication Administration": ["Clinical Skills"],
+    "Infection Control": ["Patient Care"],
+    "Electronic Health Records": ["Medical Terminology"],
+    "Emergency Response": ["Clinical Skills", "Monitoring"],
 
     # Base skills with empty prerequisites
     "SQL": [],
@@ -40,6 +58,10 @@ SKILL_PREREQUISITES: dict[str, list[str]] = {
     "Excel": [],
     "React": [],
     "CRM Tools": [],
+    "Communication": [],
+    "Patient Care": [],
+    "Medical Terminology": [],
+    "Vital Signs Monitoring": [],
     "Negotiation": [],
 }
 
@@ -69,6 +91,28 @@ SKILL_CATEGORIES: dict[str, str] = {
     "A/B Testing": "analytics",
     "Stakeholder Mgmt": "soft_skill",
     "Data Viz": "analytics",
+    "Data Visualization": "analytics",
+
+    # Sales domain
+    "Communication": "soft_skill",
+    "Lead Generation": "domain",
+    "Client Relationship Management": "soft_skill",
+    "Pipeline Management": "domain",
+    "Sales Forecasting": "analytics",
+    "Objection Handling": "soft_skill",
+    "Presentation Skills": "soft_skill",
+
+    # Healthcare domain
+    "Patient Care": "domain",
+    "Clinical Skills": "domain",
+    "Medical Terminology": "domain",
+    "Diagnosis": "domain",
+    "Monitoring": "domain",
+    "Vital Signs Monitoring": "domain",
+    "Medication Administration": "domain",
+    "Infection Control": "domain",
+    "Electronic Health Records": "tool",
+    "Emergency Response": "domain",
 }
 
 

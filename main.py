@@ -17,6 +17,7 @@ from email.message import EmailMessage
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from groq import Groq
 from jose import JWTError, jwt
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
 import bcrypt
@@ -24,6 +25,12 @@ from pydantic import BaseModel
 
 from knowledge_graph import generate_learning_path
 from models import AssessmentModel, RoadmapModel, UserModel
+from domain_support import (
+    DOMAIN_SKILL_DATASET,
+    detect_domain_from_jd,
+    filter_skills_by_domain,
+    infer_jd_skills_from_text_for_domain,
+)
 from skill_extractor import compute_skill_gap, extract_skills
 from mcq_generator import generate_mcqs
 from coding_generator import generate_coding_questions
@@ -66,6 +73,11 @@ MAX_CODE_LINES = int(os.getenv("MAX_CODE_LINES", "500"))
 
 EMAIL_TO_MANAGER = os.getenv("EMAIL_TO_MANAGER", "defencenews26@gmail.com")
 APP_PUBLIC_BASE_URL = os.getenv("APP_PUBLIC_BASE_URL", "http://127.0.0.1:8004")
+
+CHATBOT_MODEL_CANDIDATES = [
+    "llama-3.3-70b-versatile",
+    "llama-3.1-8b-instant",
+]
 
 
 class SignupRequest(BaseModel):
@@ -273,8 +285,18 @@ async def analyze(
         resume_text = extract_text_from_file(resume_bytes, resume.filename or "resume")
         jd_text = extract_text_from_file(jd_bytes, job_description.filename or "job_description")
 
-        resume_skills = extract_skills(resume_text, source="resume")
-        jd_skills = extract_skills(jd_text, source="job description")
+        domain_info = detect_domain_from_jd(jd_text)
+        detected_domain = str(domain_info.get("domain", "IT"))
+        domain_confidence = float(domain_info.get("confidence", 0.0))
+
+        resume_skills_raw = extract_skills(resume_text, source="resume")
+        jd_skills_raw = extract_skills(jd_text, source="job description")
+
+        # Domain guardrail: prevent mixed-domain analysis by filtering to the detected domain skill set.
+        resume_skills = filter_skills_by_domain(resume_skills_raw, detected_domain)
+        jd_skills = filter_skills_by_domain(jd_skills_raw, detected_domain)
+        if not jd_skills:
+            jd_skills = infer_jd_skills_from_text_for_domain(jd_text, detected_domain)
 
         gap_analysis = compute_skill_gap(resume_skills, jd_skills)
 
@@ -304,6 +326,8 @@ async def analyze(
         roadmap = RoadmapModel(
             roadmap_id=str(uuid.uuid4()),
             user_id=user_id,
+            detected_domain=detected_domain,
+            domain_confidence=domain_confidence,
             resume_filename=resume.filename or "resume",
             job_description_filename=job_description.filename or "job_description",
             resume_skills=resume_skills,
@@ -360,6 +384,9 @@ async def analyze(
             previous_assessments = await previous_assessments_cursor.to_list(length=5)
 
         return {
+            "detected_domain": detected_domain,
+            "domain_confidence": domain_confidence,
+            "domain_skill_dataset": DOMAIN_SKILL_DATASET.get(detected_domain, []),
             "resume_skills": resume_skills,
             "required_skills": required_skills,
             "gap_analysis": gap_analysis,
@@ -778,6 +805,11 @@ class SubmitCodeRequest(BaseModel):
 
 class FinalSubmitRequest(BaseModel):
     assessment_id: str
+
+
+class ChatbotRequest(BaseModel):
+    user_query: str
+    roadmap_id: str | None = None
 
 
 def _safe_skill_for_storage(skill: str) -> str:
@@ -1759,6 +1791,463 @@ async def coding_assessment_status(
         "manager_status": session.get("manager_status", "pending"),
         "submitted": session.get("submitted", False),
         "badge": session.get("badge"),
+    }
+
+
+def _roadmap_to_chat_context(roadmap: dict[str, Any]) -> dict[str, Any]:
+    """
+    Build a compact, grounded context payload for chatbot prompting.
+    """
+    gap = roadmap.get("gap_analysis") or {}
+    missing = gap.get("missing") or []
+    partial = gap.get("partial") or []
+    present = gap.get("present") or []
+    pathway = roadmap.get("learning_pathway") or []
+
+    missing_simple = [
+        {
+            "skill": x.get("skill"),
+            "required_level": x.get("required_level"),
+            "current_level": x.get("current_level"),
+            "gap_score": x.get("gap_score"),
+        }
+        for x in missing[:30]
+        if isinstance(x, dict)
+    ]
+    partial_simple = [
+        {
+            "skill": x.get("skill"),
+            "required_level": x.get("required_level"),
+            "current_level": x.get("current_level"),
+            "gap_score": x.get("gap_score"),
+        }
+        for x in partial[:30]
+        if isinstance(x, dict)
+    ]
+    present_simple = [x.get("skill") for x in present if isinstance(x, dict) and x.get("skill")]
+
+    pathway_simple = [
+        {
+            "order": p.get("order"),
+            "week": p.get("week"),
+            "skill": p.get("skill"),
+            "priority": p.get("priority"),
+            "reason": p.get("reason"),
+        }
+        for p in pathway[:120]
+        if isinstance(p, dict)
+    ]
+
+    resume_skills = roadmap.get("resume_skills") or []
+    resume_simple = [
+        {
+            "name": x.get("name"),
+            "level": x.get("level"),
+            "category": x.get("category"),
+        }
+        for x in resume_skills[:80]
+        if isinstance(x, dict)
+    ]
+
+    return {
+        "detected_domain": roadmap.get("detected_domain", "IT"),
+        "summary": roadmap.get("summary") or {},
+        "resume_skills": resume_simple,
+        "missing_skills": missing_simple,
+        "partial_skills": partial_simple,
+        "present_skills": present_simple,
+        "learning_pathway": pathway_simple,
+    }
+
+
+def _to_datetime_or_none(value: Any) -> datetime | None:
+    if isinstance(value, datetime):
+        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    if isinstance(value, str):
+        s = value.strip()
+        if not s:
+            return None
+        try:
+            # Handle common "Z" suffix.
+            if s.endswith("Z"):
+                s = s[:-1] + "+00:00"
+            dt = datetime.fromisoformat(s)
+            return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+        except Exception:
+            return None
+    return None
+
+
+def _relative_time_text(ts: datetime, now: datetime) -> str:
+    delta_s = int(max(0, (now - ts).total_seconds()))
+    if delta_s < 60:
+        return "just now"
+    if delta_s < 3600:
+        mins = delta_s // 60
+        return f"{mins} minute{'s' if mins != 1 else ''} ago"
+    if delta_s < 86400:
+        hrs = delta_s // 3600
+        return f"{hrs} hour{'s' if hrs != 1 else ''} ago"
+    days = delta_s // 86400
+    return f"{days} day{'s' if days != 1 else ''} ago"
+
+
+def _priority_label_from_importance(score: float) -> str:
+    if score >= 80:
+        return "High Priority"
+    if score >= 60:
+        return "Medium Priority"
+    return "Low Priority"
+
+
+def _compute_skill_importance_from_roadmap(roadmap: dict[str, Any]) -> list[dict[str, Any]]:
+    """
+    Explainable skill-importance ranking (0-100) from latest roadmap data.
+    Factors:
+    - required_level (strongest signal)
+    - gap_score (higher gap => higher urgency to prioritize learning)
+    - category criticality hint (technical/core categories slightly boosted)
+    """
+    gap = roadmap.get("gap_analysis") or {}
+    items = (gap.get("missing") or []) + (gap.get("partial") or []) + (gap.get("present") or [])
+
+    by_skill: dict[str, dict[str, Any]] = {}
+    for x in items:
+        if not isinstance(x, dict):
+            continue
+        skill_name = str(x.get("skill", "")).strip()
+        if not skill_name:
+            continue
+        key = _norm_skill(skill_name)
+        required_level = float(x.get("required_level", 0.0) or 0.0)
+        current_level = float(x.get("current_level", 0.0) or 0.0)
+        gap_score = max(0.0, min(1.0, float(x.get("gap_score", max(0.0, required_level - current_level)) or 0.0)))
+        category = str(x.get("category", "domain") or "domain")
+
+        # Category criticality proxy (kept deterministic and small).
+        category_boost_map = {
+            "programming": 0.14,
+            "database": 0.14,
+            "analytics": 0.12,
+            "cloud": 0.12,
+            "domain": 0.10,
+            "tool": 0.08,
+            "soft_skill": 0.08,
+        }
+        category_boost = category_boost_map.get(category.strip().lower(), 0.08)
+
+        # Weighted normalized score [0..1].
+        normalized = (
+            0.60 * max(0.0, min(1.0, required_level))
+            + 0.30 * gap_score
+            + 0.10 * category_boost
+        )
+        importance = int(round(max(0.0, min(1.0, normalized)) * 100))
+        reason = (
+            f"{skill_name} is prioritized due to required level {required_level:.2f}, "
+            f"current level {current_level:.2f}, and gap {gap_score:.2f}."
+        )
+
+        existing = by_skill.get(key)
+        if (not existing) or (importance > int(existing.get("importance", 0))):
+            by_skill[key] = {
+                "name": skill_name,
+                "importance": importance,
+                "priority_label": _priority_label_from_importance(float(importance)),
+                "reason": reason,
+                "category": category,
+                "required_level": required_level,
+                "current_level": current_level,
+                "gap_score": gap_score,
+            }
+
+    ranked = sorted(by_skill.values(), key=lambda s: int(s.get("importance", 0)), reverse=True)
+
+    # Top-3 badge marker for frontend convenience.
+    for idx, s in enumerate(ranked):
+        s["is_top3"] = idx < 3
+
+    return ranked
+
+
+@app.get("/notifications/{user_id}")
+async def get_notifications(
+    user_id: str,
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    """
+    Smart user-specific notifications:
+    - inactivity
+    - progress readiness
+    - short-term achievement
+    """
+    token_user_id = str(current_user.get("user_id", ""))
+    req_user_id = (user_id or "").strip()
+    if req_user_id in ("", "me"):
+        req_user_id = token_user_id
+    if not token_user_id or req_user_id != token_user_id:
+        raise HTTPException(status_code=403, detail="Forbidden.")
+
+    now = datetime.now(timezone.utc)
+
+    # 1) Load latest roadmap (for total steps).
+    roadmap: dict[str, Any] | None = None
+    if not mongo_ready:
+        roadmap = _get_latest_roadmap_in_memory(req_user_id)
+    else:
+        roadmaps_col = _get_collection("roadmaps")
+        roadmap = await roadmaps_col.find_one({"user_id": req_user_id}, {"_id": 0}, sort=[("created_at", -1)])
+
+    total_steps = len((roadmap or {}).get("learning_pathway") or [])
+    roadmap_created_at = _to_datetime_or_none((roadmap or {}).get("created_at"))
+    roadmap_skill_names = {
+        _norm_skill(str(x.get("skill")))
+        for x in ((roadmap or {}).get("learning_pathway") or [])
+        if isinstance(x, dict) and x.get("skill")
+    }
+
+    # 2) Derive completion + activity using badges and assessments.
+    badges: list[dict[str, Any]] = []
+    assessments: list[dict[str, Any]] = []
+    if not mongo_ready:
+        badges = [b for b in _mem_badges if b.get("user_id") == req_user_id]
+        assessments = [a for a in _mem_assessments if a.get("user_id") == req_user_id]
+    else:
+        badges_col = _get_collection("badges")
+        assessments_col = _get_collection("assessments")
+        badges = await badges_col.find({"user_id": req_user_id}, {"_id": 0}).to_list(length=1000)
+        assessments = await assessments_col.find({"user_id": req_user_id}, {"_id": 0}).to_list(length=1000)
+
+    completed_skill_names: set[str] = set()
+    completion_events: list[datetime] = []
+
+    for b in badges:
+        if not isinstance(b, dict):
+            continue
+        badge_name = str(b.get("badge", "")).lower()
+        # Final completion badges: "... Certified" but not "MCQ Certified".
+        if badge_name.endswith("certified") and "mcq certified" not in badge_name:
+            skill_name = _norm_skill(str(b.get("skill", "")))
+            if not skill_name:
+                continue
+            if not roadmap_skill_names or skill_name in roadmap_skill_names:
+                completed_skill_names.add(skill_name)
+            dt = _to_datetime_or_none(b.get("created_at"))
+            if dt:
+                completion_events.append(dt)
+
+    for a in assessments:
+        if not isinstance(a, dict):
+            continue
+        if str(a.get("assessment_type", "")) != "coding":
+            continue
+        if str(a.get("manager_status", "")).lower() != "passed":
+            continue
+        dt = _to_datetime_or_none(a.get("updated_at")) or _to_datetime_or_none(a.get("created_at"))
+        if dt:
+            completion_events.append(dt)
+
+    completed_steps = len(completed_skill_names) if total_steps > 0 else 0
+    completion_pct = round((completed_steps / total_steps) * 100.0, 1) if total_steps > 0 else 0.0
+
+    last_completion_at = max(completion_events) if completion_events else None
+    completed_last_24h = sum(1 for d in completion_events if (now - d).total_seconds() <= 86400)
+
+    notifications: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+
+    def add_note(note_id: str, message: str, level: str, ts: datetime | None) -> None:
+        if note_id in seen_ids:
+            return
+        seen_ids.add(note_id)
+        t = ts or now
+        notifications.append(
+            {
+                "id": note_id,
+                "message": message,
+                "level": level,  # warning | success | info
+                "timestamp": t.isoformat(),
+                "relative_time": _relative_time_text(t, now),
+            }
+        )
+
+    # Inactivity: no completed step in 2+ days.
+    inactivity_anchor = last_completion_at or roadmap_created_at
+    if inactivity_anchor and (now - inactivity_anchor).total_seconds() >= 2 * 86400:
+        days = max(2, int((now - inactivity_anchor).total_seconds() // 86400))
+        add_note(
+            "inactivity-2d",
+            f"You haven't completed any step in {days} days.",
+            "warning",
+            inactivity_anchor,
+        )
+
+    # Progress readiness.
+    if completion_pct >= 80.0 and total_steps > 0:
+        add_note(
+            "progress-80",
+            f"You're {int(completion_pct)}% ready for the job!",
+            "success",
+            last_completion_at or now,
+        )
+
+    # Achievement in short time.
+    if completed_last_24h >= 2:
+        add_note(
+            "achievement-fast",
+            f"Great progress! You completed {completed_last_24h} steps recently 🚀",
+            "success",
+            last_completion_at or now,
+        )
+
+    # Helpful default if no rule fired.
+    if not notifications:
+        add_note(
+            "keep-going",
+            "You're on track. Complete your next roadmap step to unlock more progress insights.",
+            "info",
+            now,
+        )
+
+    # Most recent first
+    notifications.sort(key=lambda x: x.get("timestamp", ""), reverse=True)
+
+    return {
+        "user_id": req_user_id,
+        "completion": {
+            "completed_steps": completed_steps,
+            "total_steps": total_steps,
+            "percentage": completion_pct,
+        },
+        "unread_count": len(notifications),
+        "notifications": notifications,
+    }
+
+
+@app.get("/skill-importance/{user_id}")
+async def skill_importance(
+    user_id: str,
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    token_user_id = str(current_user.get("user_id", ""))
+    req_user_id = (user_id or "").strip()
+    if req_user_id in ("", "me"):
+        req_user_id = token_user_id
+    if not token_user_id or req_user_id != token_user_id:
+        raise HTTPException(status_code=403, detail="Forbidden.")
+
+    roadmap: dict[str, Any] | None = None
+    if not mongo_ready:
+        roadmap = _get_latest_roadmap_in_memory(req_user_id)
+    else:
+        roadmaps_col = _get_collection("roadmaps")
+        roadmap = await roadmaps_col.find_one({"user_id": req_user_id}, {"_id": 0}, sort=[("created_at", -1)])
+
+    if not roadmap:
+        raise HTTPException(status_code=404, detail="No roadmap found. Run analysis first.")
+
+    ranked = _compute_skill_importance_from_roadmap(roadmap)
+    return {
+        "user_id": req_user_id,
+        "detected_domain": roadmap.get("detected_domain", "IT"),
+        "skills": ranked,
+    }
+
+
+@app.post("/chatbot")
+async def chatbot(
+    payload: ChatbotRequest,
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    """
+    AI Learning Assistant chatbot endpoint.
+    Grounded only on the user's roadmap data.
+    """
+    user_id = str(current_user.get("user_id", ""))
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Unauthorized.")
+
+    user_query = (payload.user_query or "").strip()
+    if not user_query:
+        raise HTTPException(status_code=400, detail="user_query is required.")
+
+    # Load target roadmap (specific or latest).
+    roadmap: dict[str, Any] | None = None
+    roadmap_id = (payload.roadmap_id or "").strip() or None
+
+    if not mongo_ready:
+        candidates = [r for r in _mem_roadmaps if r.get("user_id") == user_id]
+        if roadmap_id:
+            for r in candidates:
+                if r.get("roadmap_id") == roadmap_id:
+                    roadmap = r
+                    break
+        else:
+            candidates.sort(key=lambda x: x.get("created_at", datetime.fromtimestamp(0, tz=timezone.utc)), reverse=True)
+            roadmap = candidates[0] if candidates else None
+    else:
+        roadmaps_col = _get_collection("roadmaps")
+        if roadmap_id:
+            roadmap = await roadmaps_col.find_one({"roadmap_id": roadmap_id, "user_id": user_id}, {"_id": 0})
+        else:
+            roadmap = await roadmaps_col.find_one({"user_id": user_id}, {"_id": 0}, sort=[("created_at", -1)])
+
+    if not roadmap:
+        raise HTTPException(status_code=404, detail="No roadmap found for chatbot context. Run analysis first.")
+
+    api_key = os.getenv("GROQ_API_KEY")
+    if not api_key:
+        raise HTTPException(status_code=503, detail="GROQ_API_KEY not configured.")
+
+    context = _roadmap_to_chat_context(roadmap)
+
+    system_prompt = (
+        "You are an AI Learning Assistant for a skill-gap roadmap.\n"
+        "Rules:\n"
+        "1) Use ONLY the provided roadmap/skill context. Do not hallucinate.\n"
+        "2) Always explain WHY with a reasoning trace in bullet points.\n"
+        "3) If data is missing, say explicitly: 'Not found in your roadmap data.'\n"
+        "4) Keep response concise, clear, and actionable.\n"
+        "5) Focus only on skill gaps, roadmap order, and what to learn next.\n"
+    )
+
+    user_content = (
+        f"Context JSON:\n{context}\n\n"
+        f"User question:\n{user_query}\n\n"
+        "Respond in plain text with this structure:\n"
+        "- Direct answer\n"
+        "- Reasoning Trace (3-6 bullets)\n"
+        "- Next Step"
+    )
+
+    client = Groq(api_key=api_key, timeout=45)
+    completion = None
+    last_err: Exception | None = None
+    for model_name in CHATBOT_MODEL_CANDIDATES:
+        try:
+            completion = client.chat.completions.create(
+                model=model_name,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_content},
+                ],
+                temperature=0.2,
+            )
+            break
+        except Exception as e:
+            last_err = e
+            continue
+
+    if completion is None:
+        raise HTTPException(status_code=503, detail=f"Chatbot model unavailable: {last_err}")
+
+    answer = (completion.choices[0].message.content or "").strip()
+    if not answer:
+        raise HTTPException(status_code=503, detail="Empty chatbot response.")
+
+    return {
+        "roadmap_id": roadmap.get("roadmap_id"),
+        "answer": answer,
     }
 
 
